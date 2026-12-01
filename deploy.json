@@ -1,0 +1,30 @@
+{
+  "Version": 1,
+  "Title": "AWS Test Feature",
+  "Description": "Greeting test application for the deployment registry",
+  "Repository": "lambdawalker/go.apexfission.aws.test-feature",
+  "Feature": "greeting",
+  "DeploymentRegistry": true,
+  "PulumiProject": "greeting-test-app",
+  "PulumiDir": "infrastructure/environment",
+  "StackPrefix": "test-",
+  "BucketPrefix": "greeting-test-state",
+  "BuildPackage": "./cmd/testapp",
+  "BuildDir": "dist/testapp",
+  "Outputs": ["testAppURL"],
+  "Discovery": {
+    "APIURL": "testAppURL",
+    "ProbeMethod": "GET",
+    "ProbePath": "/health",
+    "ProbeStatus": 200
+  },
+  "DiscoveryStack": {
+    "PulumiDir": "infrastructure/discovery",
+    "PulumiProject": "greeting-discovery",
+    "Stack": "shared"
+  },
+  "GitHub": {
+    "Workflow": "test.yml",
+    "EnvironmentPrefix": "greeting-"
+  }
+}

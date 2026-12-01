@@ -1,0 +1,112 @@
+name: greeting-discovery
+runtime: yaml
+config:
+  deploymentRegion:
+    type: string
+  archive:
+    type: string
+resources:
+  directory:
+    type: aws:dynamodb:Table
+    properties:
+      billingMode: PAY_PER_REQUEST
+      hashKey: id
+      attributes:
+        - name: id
+          type: S
+    options:
+      protect: true
+  role:
+    type: aws:iam:Role
+    properties:
+      assumeRolePolicy: '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}'
+  logs:
+    type: aws:cloudwatch:LogGroup
+    properties:
+      retentionInDays: 7
+  policy:
+    type: aws:iam:RolePolicy
+    properties:
+      role: ${role.name}
+      policy:
+        fn::toJSON:
+          Version: "2012-10-17"
+          Statement:
+            - Effect: Allow
+              Action: [logs:CreateLogStream, logs:PutLogEvents]
+              Resource: "${logs.arn}:*"
+            - Effect: Allow
+              Action: [dynamodb:Scan, dynamodb:UpdateItem]
+              Resource: ${directory.arn}
+  handler:
+    type: aws:lambda:Function
+    properties:
+      code:
+        fn::fileArchive: ${archive}
+      role: ${role.arn}
+      handler: bootstrap
+      runtime: provided.al2023
+      architectures: [arm64]
+      memorySize: 128
+      timeout: 10
+      environment:
+        variables:
+          DISCOVERY_TABLE: ${directory.name}
+      loggingConfig:
+        logFormat: Text
+        logGroup: ${logs.name}
+    options:
+      dependsOn:
+        - ${policy}
+  api:
+    type: aws:apigatewayv2:Api
+    properties:
+      protocolType: HTTP
+  stage:
+    type: aws:apigatewayv2:Stage
+    properties:
+      apiId: ${api.id}
+      name: $default
+      autoDeploy: true
+      defaultRouteSettings:
+        throttlingRateLimit: 5
+        throttlingBurstLimit: 10
+  integration:
+    type: aws:apigatewayv2:Integration
+    properties:
+      apiId: ${api.id}
+      integrationType: AWS_PROXY
+      integrationUri: ${handler.invokeArn}
+      payloadFormatVersion: "2.0"
+  listRoute:
+    type: aws:apigatewayv2:Route
+    properties:
+      apiId: ${api.id}
+      routeKey: GET /v1/environments
+      authorizationType: NONE
+      target: integrations/${integration.id}
+  listPermission:
+    type: aws:lambda:Permission
+    properties:
+      action: lambda:InvokeFunction
+      function: ${handler.name}
+      principal: apigateway.amazonaws.com
+      sourceArn: "${api.executionArn}/$default/GET/v1/environments"
+  changeRoute:
+    type: aws:apigatewayv2:Route
+    properties:
+      apiId: ${api.id}
+      routeKey: POST /v1/environments/{environment}/changes
+      authorizationType: AWS_IAM
+      target: integrations/${integration.id}
+  changePermission:
+    type: aws:lambda:Permission
+    properties:
+      action: lambda:InvokeFunction
+      function: ${handler.name}
+      principal: apigateway.amazonaws.com
+      sourceArn: "${api.executionArn}/$default/POST/v1/environments/*/changes"
+outputs:
+  discoveryURL: ${api.apiEndpoint}/v1/environments
+  discoveryRegion: ${deploymentRegion}
+  discoveryExecutionArn: ${api.executionArn}
