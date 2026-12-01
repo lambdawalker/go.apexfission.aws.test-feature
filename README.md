@@ -15,7 +15,8 @@ run `./deploy.sh --server`. On Windows, run `.\deploy.bat --server`.
 1. Choose a deployment name. The wizard suggests the repository name followed
    by a random animal. Select a saved name to attach a new clone on this computer.
    A new vault takes its passphrase and confirmation in one dialog. Use
-   **Generate passphrase** for a 25-word suggestion.
+   **Generate passphrase** for a 25-word suggestion, **Show passphrases** to
+   review it, and **Copy passphrase** to copy it to the clipboard.
 2. In **Actions**, choose **Deploy shared index**. Select an existing S3 state
    backend or enter `new` to create one. Review the Pulumi preview and type the
    shared stack name to apply it.
