@@ -60,11 +60,25 @@ func Run(ctx *pulumi.Context, index bool) error {
 	if err != nil {
 		return err
 	}
-	stage, err := apigatewayv2.NewStage(ctx, "stage", &apigatewayv2.StageArgs{ApiId: api.ID(), Name: pulumi.String("$default"), AutoDeploy: pulumi.Bool(true), DefaultRouteSettings: &apigatewayv2.StageDefaultRouteSettingsArgs{ThrottlingRateLimit: pulumi.Float64(5), ThrottlingBurstLimit: pulumi.Int(10)}})
+	apiLogs, err := cloudwatch.NewLogGroup(ctx, "apiLogs", &cloudwatch.LogGroupArgs{RetentionInDays: pulumi.Int(7)})
 	if err != nil {
 		return err
 	}
-	integration, err := apigatewayv2.NewIntegration(ctx, "integration", &apigatewayv2.IntegrationArgs{ApiId: api.ID(), IntegrationType: pulumi.String("AWS_PROXY"), IntegrationUri: handler.InvokeArn, PayloadFormatVersion: pulumi.String("2.0")})
+	stage, err := apigatewayv2.NewStage(ctx, "stage", &apigatewayv2.StageArgs{
+		ApiId: api.ID(), Name: pulumi.String("$default"), AutoDeploy: pulumi.Bool(true),
+		DefaultRouteSettings: &apigatewayv2.StageDefaultRouteSettingsArgs{ThrottlingRateLimit: pulumi.Float64(5), ThrottlingBurstLimit: pulumi.Int(10)},
+		AccessLogSettings: &apigatewayv2.StageAccessLogSettingsArgs{
+			DestinationArn: apiLogs.Arn,
+			Format:         pulumi.String(`{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","integrationError":"$context.integrationErrorMessage"}`),
+		},
+	})
+	if err != nil {
+		return err
+	}
+	integration, err := apigatewayv2.NewIntegration(ctx, "integration", &apigatewayv2.IntegrationArgs{
+		ApiId: api.ID(), IntegrationType: pulumi.String("AWS_PROXY"), IntegrationUri: handler.Arn,
+		IntegrationMethod: pulumi.String("POST"), PayloadFormatVersion: pulumi.String("2.0"),
+	})
 	if err != nil {
 		return err
 	}
@@ -89,6 +103,8 @@ func Run(ctx *pulumi.Context, index bool) error {
 			return fmt.Errorf("configure domain: %w", err)
 		}
 	}
+	ctx.Export("apiLogGroup", apiLogs.Name)
+	ctx.Export("lambdaLogGroup", logs.Name)
 	if index {
 		ctx.Export("discoveryURL", pulumi.Sprintf("%s/v1/environments", endpoint))
 		ctx.Export("discoveryRegion", pulumi.String(c.Require("deploymentRegion")))

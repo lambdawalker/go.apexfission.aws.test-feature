@@ -109,6 +109,17 @@ func TestDomainsPreserveExistingResourcesAndUseOnlyChosenProvider(t *testing.T) 
 				if m.resources["stage"].Inputs["name"].StringValue() != "$default" {
 					t.Fatal("stage changed")
 				}
+				integration := m.resources["integration"].Inputs
+				if integration["integrationMethod"].StringValue() != "POST" || integration["integrationUri"].StringValue() != "arn:aws:fixture:us-east-2:123456789012:handler" {
+					t.Fatal("HTTP API must invoke the Lambda ARN using POST independently of the public route method")
+				}
+				access := m.resources["stage"].Inputs["accessLogSettings"].ObjectValue()
+				if !strings.Contains(access["destinationArn"].StringValue(), "apiLogs") || !strings.Contains(access["format"].StringValue(), "$context.integrationErrorMessage") || !strings.Contains(access["format"].StringValue(), "$context.requestId") {
+					t.Fatal("API Gateway integration failures must have correlated access logs")
+				}
+				if m.resources["apiLogs"].Inputs["retentionInDays"].NumberValue() != 7 {
+					t.Fatal("API logs must have bounded retention")
+				}
 				if index && m.resources["changeRoute"].Inputs["authorizationType"].StringValue() != "AWS_IAM" {
 					t.Fatal("publication route lost IAM auth")
 				}

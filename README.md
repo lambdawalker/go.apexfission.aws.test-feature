@@ -49,6 +49,22 @@ Pulumi passphrase. Use **Check index status** after recovering an interrupted
 index setup or an unavailable endpoint. The index tab also offers preview,
 update, artifact reports, and removal after its environment stacks are empty.
 
+After applying the index, verification retries transient DNS and API readiness
+failures for up to two minutes. It retains the deployed outputs and distinguishes
+DNS, TLS, timeout, HTTP status, and response-format failures. An HTTP 500 is
+reported with its API Gateway request ID instead of an invalid-directory error.
+Environment deployment remains blocked until a valid directory is returned.
+Once a temporary outage resolves, **Check index status** restores readiness;
+changes to the Lambda code or infrastructure must first be deployed.
+
+Both stacks keep API Gateway access logs for seven days, including request IDs
+and integration errors, without request or response bodies. Pulumi outputs
+`apiLogGroup` and `lambdaLogGroup` identify the CloudWatch groups for persistent
+HTTP 500/502 errors. The HTTP API invokes the Lambda ARN using POST with payload
+format 2.0. The Lambda entry point adapts both the directory and greeting handlers
+to the required `(response, error)` signature; tests invoke the runtime adapter
+with API Gateway events, including an empty environment directory.
+
 ## Domain settings and upgrades
 
 The shared index and every environment show the same **Domain** panel, alongside
