@@ -17,19 +17,24 @@ run `./deploy.sh --server`. On Windows, run `.\deploy.bat --server`.
    A new vault takes its passphrase and confirmation in one dialog. Use
    **Generate passphrase** for a 25-word suggestion, **Show passphrases** to
    review it, and **Copy passphrase** to copy it to the clipboard.
-2. The **Shared index** tab opens first. In its **Actions**, choose
+2. After the vault dialog, choose **Cloudflare** or **AWS Route 53** and enter
+   an existing public DNS zone, such as `example.com`. Cloudflare shows its API
+   token field (Zone Read and DNS Edit access); Route 53 uses the AWS SSO profile
+   selected for each stack. Leave the optional zone ID blank for lookup by name.
+   A GitHub token can also be saved for the whole deployment.
+3. The **Shared index** tab opens first. In its **Actions**, choose
    **Preview and deploy shared index**. Select an existing S3 state
    backend or enter `new` to create one. Review the Pulumi preview and type the
    shared stack name to apply it. Its **Settings** show the bucket and state URL,
    and its **Topology** displays the index resources. Environment deployment
    becomes available after the index passes its readiness check.
-3. Open **New Environment** from the main menu and create `dev`. Choose
+4. Open **New Environment** from the main menu and create `dev`. Choose
    **Preview and deploy**. The saved discovery index receives the app URL.
-4. To verify clone attachment, clone the repository into another directory on
+5. To verify clone attachment, clone the repository into another directory on
    the same computer and launch the wizard. Choose the same deployment and open
    its saved `dev` environment. Use `--project <another-name>` to attach to a
    different deployment or start one.
-5. Use **Remove this environment** for one app stack or **Remove All
+6. Use **Remove this environment** for one app stack or **Remove All
    Environments and Index** for the named deployment. Review the targets and
    type the requested confirmation. These actions retain the state backend for
    redeployment.
@@ -43,9 +48,40 @@ Pulumi passphrase. Use **Check index status** after recovering an interrupted
 index setup or an unavailable endpoint. The index tab also offers preview,
 update, artifact reports, and removal after its environment stacks are empty.
 
+## Domain settings and upgrades
+
+The shared index and every environment show the same **Domain** panel, alongside
+separate **AWS SSO**, **Pulumi**, and **Credentials and vault** panels. Cloudflare
+and GitHub tokens are shared by the named deployment; Pulumi passphrases remain
+scoped to each stack. Green **Saved in vault** ribbons identify saved values.
+Blank credential fields retain the saved tokens.
+
+**Configure domain and credentials** in either stack's Actions reopens the
+provider dialog. Nonsecret settings live in `domain.json` and encrypted shared
+tokens in `credentials.bin` under `~/.infra-composer/<deployment-name>/`.
+Changes apply on the next deployment of each stack. Reopen from a new clone to
+reuse these settings without entering the domain or tokens again.
+
+Infra Composer supplies distinct names beneath the chosen zone:
+`index-<deployment-slug>.<domain>` and
+`env-<environment>-<deployment-slug>.<domain>`. The slug includes a stable hash,
+so multiple deployments of this repository use separate DNS records. Both
+Pulumi programs create an ACM certificate, its DNS validation record, an API
+Gateway custom domain and mapping, and a DNS-only CNAME at the selected provider.
+The zone must be accessible to each stack's credentials. The existing public
+zone and domain registration are not created or owned by these stacks.
+
+The Pulumi programs now use Go to select the appropriate DNS provider. Existing
+resource names, project names, and directory deletion protection are preserved.
+Legacy stacks with no domain configuration continue to use their AWS endpoints
+until updated through the wizard. Review the saved preview before applying;
+no cloud changes happen merely by configuring the domain. Teardown removes the
+stack's certificates, mappings, and DNS records along with its other resources.
+
 ## Local checks
 
 ```sh
 go test ./...
 go vet ./...
+(cd infrastructure && go test -race ./... && go vet ./...)
 ```
