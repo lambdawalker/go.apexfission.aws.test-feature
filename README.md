@@ -57,6 +57,16 @@ and GitHub tokens are shared by the named deployment; Pulumi passphrases remain
 scoped to each stack. Green **Saved in vault** ribbons identify saved values.
 Blank credential fields retain the saved tokens.
 
+The local vault password and the Pulumi stack passphrase are separate. If the
+wizard cannot unlock saved credentials during configuration, it identifies the
+file and asks for the original local vault password again. It preserves the
+encrypted file and clears the rejected password from the session. Vault files
+are bound to their saved paths; moving a checkout is supported because the named
+deployment stays under `~/.infra-composer/`, but copying a vault to another path
+does not migrate its encryption. Restore its original location or a backup
+rather than deleting it. Once deployment-wide credentials exist, retained
+per-stack credential vaults no longer block configuration or teardown.
+
 **Configure domain and credentials** in either stack's Actions reopens the
 provider dialog. Nonsecret settings live in `domain.json` and encrypted shared
 tokens in `credentials.bin` under `~/.infra-composer/<deployment-name>/`.
