@@ -18,9 +18,10 @@ run `./deploy.sh --server`. On Windows, run `.\deploy.bat --server`.
    **Generate passphrase** for a 25-word suggestion, **Show passphrases** to
    review it, and **Copy passphrase** to copy it to the clipboard.
 2. After the vault dialog, choose **Cloudflare** or **AWS Route 53** and enter
-   an existing public DNS zone, such as `example.com`. Cloudflare shows its API
+   a base domain, such as `demo.test.example.com`, within an existing public
+   DNS zone such as `example.com`. Cloudflare shows its API
    token field (Zone Read and DNS Edit access); Route 53 uses the AWS SSO profile
-   selected for each stack. Leave the optional zone ID blank for lookup by name.
+   selected for each stack. Leave the optional zone ID blank to find the closest matching public zone.
    A GitHub token can also be saved for the whole deployment.
 3. The **Shared index** tab opens first. In its **Actions**, choose
    **Preview and deploy shared index**. Select an existing S3 state
@@ -62,13 +63,19 @@ tokens in `credentials.bin` under `~/.infra-composer/<deployment-name>/`.
 Changes apply on the next deployment of each stack. Reopen from a new clone to
 reuse these settings without entering the domain or tokens again.
 
-Infra Composer supplies distinct names beneath the chosen zone:
+Infra Composer supplies distinct names beneath the chosen base domain:
 `index-<deployment-slug>.<domain>` and
 `env-<environment>-<deployment-slug>.<domain>`. The slug includes a stable hash,
 so multiple deployments of this repository use separate DNS records. Both
 Pulumi programs create an ACM certificate, its DNS validation record, an API
 Gateway custom domain and mapping, and a DNS-only CNAME at the selected provider.
-The zone must be accessible to each stack's credentials. The existing public
+The zone must be accessible to each stack's credentials. A base domain need not
+be a separately hosted zone: `demo.test.example.com` can use the `example.com`
+zone while keeping every stack hostname beneath `demo.test.example.com`.
+Automatic lookup selects the closest matching public zone; an explicit zone ID
+selects that zone directly and verifies that it contains the base domain.
+Ambiguous matches, unrelated zones, private Route 53 zones, and provider errors
+stop the preview with an actionable error. The existing public
 zone and domain registration are not created or owned by these stacks.
 
 The Pulumi programs now use Go to select the appropriate DNS provider. Existing

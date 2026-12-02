@@ -21,10 +21,16 @@ type mockCloud struct {
 
 func (m *mockCloud) Call(a pulumi.MockCallArgs) (resource.PropertyMap, error) {
 	switch a.Token {
+	case "aws:route53/getZones:getZones":
+		return resource.NewPropertyMapFromMap(map[string]any{"ids": []string{"Z123"}}), nil
 	case "aws:route53/getZone:getZone":
 		return resource.NewPropertyMapFromMap(map[string]any{"name": m.zone + ".", "zoneId": "Z123", "privateZone": false}), nil
 	case "cloudflare:index/getZones:getZones":
-		zones := []any{map[string]any{"name": m.zone, "id": "0123456789abcdef0123456789abcdef"}}
+		zones := []any{}
+		if a.Args["name"].StringValue() != m.zone {
+			return resource.NewPropertyMapFromMap(map[string]any{"results": zones}), nil
+		}
+		zones = append(zones, map[string]any{"name": m.zone, "id": "0123456789abcdef0123456789abcdef"})
 		if m.duplicate {
 			zones = append(zones, map[string]any{"name": m.zone, "id": "abcdef0123456789abcdef0123456789"})
 		}
@@ -55,7 +61,7 @@ func (m *mockCloud) NewResource(a pulumi.MockResourceArgs) (string, resource.Pro
 	}
 	return a.Name + "-id", state, nil
 }
-func runFixture(t *testing.T, index bool, provider string, m *mockCloud) error {
+func runFixture(t *testing.T, index bool, provider string, m pulumi.MockResourceMonitor, overrides ...map[string]string) error {
 	t.Helper()
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "bootstrap"), []byte("fixture"), 0600); err != nil {
@@ -66,6 +72,11 @@ func runFixture(t *testing.T, index bool, provider string, m *mockCloud) error {
 		cfg["fixture:deploymentDNSProvider"] = provider
 		cfg["fixture:deploymentDomain"] = "example.com"
 		cfg["fixture:deploymentHostname"] = "dev-lion-123.example.com"
+	}
+	for _, values := range overrides {
+		for key, value := range values {
+			cfg["fixture:"+key] = value
+		}
 	}
 	return pulumi.RunErr(func(ctx *pulumi.Context) error { return Run(ctx, index) }, pulumi.WithMocks("fixture", "dev", m), func(info *pulumi.RunInfo) { info.Config = cfg })
 }

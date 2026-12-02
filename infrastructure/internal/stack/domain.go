@@ -30,44 +30,11 @@ func readDomain(c *config.Config) (domainSettings, error) {
 
 func customDomain(ctx *pulumi.Context, d domainSettings, api *apigatewayv2.Api, stage *apigatewayv2.Stage) (pulumi.StringOutput, error) {
 	empty := pulumi.String("").ToStringOutput()
-	// Look up the selected zone, including explicit IDs, to avoid editing another zone.
-	if d.Provider == "route53" {
-		args := &route53.LookupZoneArgs{PrivateZone: pulumi.BoolRef(false)}
-		if d.ZoneID != "" {
-			args.ZoneId = &d.ZoneID
-		} else {
-			args.Name = &d.Base
-		}
-		zone, err := route53.LookupZone(ctx, args)
-		if err != nil {
-			return empty, err
-		}
-		if strings.TrimSuffix(zone.Name, ".") != d.Base || (zone.PrivateZone != nil && *zone.PrivateZone) {
-			return empty, fmt.Errorf("Route 53 zone does not match public domain %s", d.Base)
-		}
-		d.ZoneID = zone.ZoneId
-	} else {
-		var zones struct {
-			Results []struct {
-				Id   string `pulumi:"id"`
-				Name string `pulumi:"name"`
-			} `pulumi:"results"`
-		}
-		err := ctx.Invoke("cloudflare:index/getZones:getZones", map[string]any{"name": d.Base}, &zones, pulumi.Version(cloudflareVersion))
-		if err != nil {
-			return empty, err
-		}
-		matches := []string{}
-		for _, zone := range zones.Results {
-			if zone.Name == d.Base && (d.ZoneID == "" || zone.Id == d.ZoneID) {
-				matches = append(matches, zone.Id)
-			}
-		}
-		if len(matches) != 1 {
-			return empty, fmt.Errorf("expected one Cloudflare zone for %s; check token access or supply its zone ID", d.Base)
-		}
-		d.ZoneID = matches[0]
+	zoneID, err := resolveDNSZone(ctx, d)
+	if err != nil {
+		return empty, err
 	}
+	d.ZoneID = zoneID
 	cert, err := acm.NewCertificate(ctx, "domainCertificate", &acm.CertificateArgs{DomainName: pulumi.String(d.Hostname), ValidationMethod: pulumi.String("DNS")})
 	if err != nil {
 		return empty, err
