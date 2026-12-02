@@ -6,6 +6,7 @@ require (
 	github.com/aws/aws-lambda-go v1.49.0
 	github.com/aws/aws-sdk-go-v2/config v1.29.9
 	github.com/aws/aws-sdk-go-v2/service/dynamodb v1.40.0
+	github.com/lambdawalker/go.infra.composer v0.0.0-20261124050211-12f6df24c8b7
 	github.com/lambdawalker/go.infra.composer/adapters/awsdiscovery v0.0.0-20261124050610-1ccc2db7e60d
 )
 
@@ -23,5 +24,4 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/ssooidc v1.29.1 // indirect
 	github.com/aws/aws-sdk-go-v2/service/sts v1.33.17 // indirect
 	github.com/aws/smithy-go v1.22.2 // indirect
-	github.com/lambdawalker/go.infra.composer v0.0.0-20261124050211-12f6df24c8b7 // indirect
 )
