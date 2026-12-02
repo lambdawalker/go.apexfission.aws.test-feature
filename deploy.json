@@ -11,7 +11,9 @@
   "BucketPrefix": "greeting-test-state",
   "BuildPackage": "./cmd/testapp",
   "BuildDir": "dist/testapp",
-  "Outputs": ["testAppURL"],
+  "Outputs": [
+    "testAppURL"
+  ],
   "Discovery": {
     "APIURL": "testAppURL",
     "ProbeMethod": "GET",
@@ -26,5 +28,6 @@
   "GitHub": {
     "Workflow": "test.yml",
     "EnvironmentPrefix": "greeting-"
-  }
+  },
+  "DeploymentDomain": true
 }
