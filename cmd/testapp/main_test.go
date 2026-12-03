@@ -1,24 +1,20 @@
 package main
 
 import (
-	"context"
 	"encoding/json"
 	"reflect"
 	"testing"
 
 	"github.com/aws/aws-lambda-go/events"
-	"github.com/lambdawalker/go.infra.composer/discovery"
 )
 
 // Exercise the actual Lambda adapter's signature validation and event serialization.
 func TestLambdaHandlerRuntime(t *testing.T) {
 	for _, tc := range []struct {
 		name, path, body string
-		store            discovery.Store
 	}{
-		{"index", "/v1/environments", `{"schemaVersion":1,"environments":[]}`, emptyDirectory{}},
-		{"health", "/health", `{"status":"ok"}`, nil},
-		{"greeting", "/greeting", `{"message":"Hello, lion!"}`, nil},
+		{"health", "/health", `{"status":"ok"}`},
+		{"greeting", "/greeting", `{"message":"Hello, lion!"}`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			event := events.APIGatewayV2HTTPRequest{Version: "2.0", RawPath: tc.path, RouteKey: "GET " + tc.path,
@@ -28,7 +24,7 @@ func TestLambdaHandlerRuntime(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			raw, err := newHandler(tc.store).Invoke(t.Context(), payload)
+			raw, err := newHandler().Invoke(t.Context(), payload)
 			if err != nil {
 				t.Fatalf("Lambda runtime rejected handler: %v", err)
 			}
@@ -46,7 +42,3 @@ func TestLambdaHandlerRuntime(t *testing.T) {
 		})
 	}
 }
-
-type emptyDirectory struct{ discovery.Store }
-
-func (emptyDirectory) List(context.Context) ([]discovery.Entry, error) { return nil, nil }

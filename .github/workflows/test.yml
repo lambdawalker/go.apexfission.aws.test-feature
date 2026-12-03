@@ -12,6 +12,15 @@ jobs:
           go-version-file: go.mod
       - run: go test -race ./...
       - run: go vet ./...
+      - name: Build independent index Lambdas
+        env:
+          GOOS: linux
+          GOARCH: arm64
+          CGO_ENABLED: '0'
+        run: |
+          for operation in list begin publish retire; do
+            go build -trimpath -tags lambda.norpc -o "$RUNNER_TEMP/index-$operation" "./cmd/index-$operation"
+          done
       - name: Test infrastructure
         working-directory: infrastructure
         run: go test -race ./... && go vet ./...
