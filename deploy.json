@@ -25,25 +25,25 @@
     "PulumiProject": "greeting-discovery",
     "Stack": "shared",
     "ArtifactDescriptions": {
-      "directory": "Stores published environment IDs, revisions and public API URLs for this deployment. Revision checks prevent stale updates. Clients read through the index API; retirement removes a published entry.",
-      "handler": "Serves GET /v1/environments from DynamoDB and processes IAM-authorized begin, publish and retire changes. Clients and agents use it to find environment API URLs; the wizard updates it during deployment and teardown.",
+      "directory": "Stores published environment IDs and revisions with their public API URLs for this deployment. Revision checks prevent stale updates. Clients read through the index API. Retirement removes a published entry.",
+      "handler": "Serves GET /v1/environments from DynamoDB and processes IAM-authorized publication and retirement with revision checks. Clients and agents use it to find environment API URLs. The wizard updates it during deployment and teardown.",
       "role": "Execution identity assumed by the shared index Lambda. Its inline policy grants access to the directory table and Lambda logs.",
       "policy": "Grants the shared index Lambda Scan and UpdateItem on the directory table, plus CreateLogStream and PutLogEvents on its log group. Caller authorization is enforced by API Gateway.",
       "logs": "Keeps shared index Lambda runtime and application logs for 7 days. Inspect these when a directory request reaches the handler but fails.",
-      "api": "Exposes the shared environment directory over HTTPS. GET lists public environment metadata; IAM-authorized POST requests reserve revisions, publish URLs or retire entries.",
-      "apiLogs": "Keeps shared index API Gateway request IDs, routes, HTTP statuses and integration errors for 7 days. Use request IDs to investigate failed Lambda invocations; request and response bodies are excluded.",
-      "stage": "Publishes shared index routes on the default API stage, with a 5 requests/second rate limit and burst limit of 10. Sends request status and integration errors to the API access log group.",
+      "api": "Exposes the shared environment directory over HTTPS. GET lists public environment metadata. IAM-authorized POST requests reserve revisions and publish URLs or retire entries.",
+      "apiLogs": "Keeps shared index API Gateway request IDs with routes and HTTP statuses plus integration errors for 7 days. Use request IDs to investigate failed Lambda invocations. Request and response bodies are excluded.",
+      "stage": "Publishes shared index routes on the default API stage with a 5 requests/second rate limit and burst limit of 10. Sends request status and integration errors to the API access log group.",
       "integration": "Forwards shared index HTTP requests to the directory Lambda using AWS proxy payload format 2.0. Carries API Gateway IAM authorization context to the handler for write checks.",
       "listRoute": "Public GET /v1/environments route. Returns schemaVersion 1 and the published environments with their revisions and API URLs; clients, agents and wizard readiness checks read this directory.",
       "changeRoute": "IAM-authorized POST /v1/environments/{environment}/changes route. The wizard reserves a revision with begin, publishes an environment URL with publish, or removes its listing with retire. AWS SigV4 signing is required.",
       "listPermission": "Allows API Gateway to invoke the shared index Lambda only for GET /v1/environments on this API default stage. This is the service invocation grant for public directory reads.",
       "changePermission": "Allows API Gateway to invoke the shared index Lambda for POST /v1/environments/*/changes on this API default stage. The change route separately requires IAM authorization from the caller.",
-      "domainCertificate": "Provides the ACM TLS certificate for the shared index HTTPS hostname. DNS validation proves control of that hostname; API Gateway uses the certificate to serve the directory securely.",
+      "domainCertificate": "Provides the ACM TLS certificate for the shared index HTTPS hostname. DNS validation proves control of that hostname. API Gateway uses the certificate to serve the directory securely.",
       "certificateDNS": "Publishes the ACM DNS validation CNAME for the shared index hostname in the selected public zone. Retain it while the certificate is used so ACM can renew it.",
       "domainCertificateValidation": "Waits for ACM to validate the shared index certificate through DNS before API Gateway binds the HTTPS hostname. This is a Pulumi readiness resource, not a separate AWS service.",
       "domain": "Binds the shared index hostname to a regional API Gateway endpoint with its ACM certificate and TLS 1.2 policy. Clients use this hostname to discover environment URLs.",
       "domainMapping": "Maps the shared index custom hostname to the directory HTTP API default stage. Preserves /v1/environments and its IAM-authorized change route under that hostname.",
-      "domainDNS": "Resolves the shared index hostname to the regional API Gateway target. Uses a CNAME in the selected public zone; Cloudflare proxying is disabled."
+      "domainDNS": "Resolves the shared index hostname to the regional API Gateway target. Uses a CNAME in the selected public zone. Cloudflare proxying is disabled."
     }
   },
   "GitHub": {

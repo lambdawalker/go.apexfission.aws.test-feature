@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -172,6 +173,9 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 		t.Fatal(err)
 	}
 	catalog := manifest.DiscoveryStack.ArtifactDescriptions
+	// IAM and CloudWatch Logs restrict tag punctuation in addition to length.
+	// https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_TagResource.html
+	tagValue := regexp.MustCompile(`^[\p{L}\p{Z}\p{N}_.:/=+\-@]*$`)
 	for name, a := range resources {
 		if strings.HasPrefix(a.TypeToken, "pulumi:") {
 			continue
@@ -187,6 +191,11 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 			fields = append(fields, v)
 		}
 		if tags := a.Inputs["tags"]; tags.IsObject() {
+			for key, value := range tags.ObjectValue() {
+				if !value.IsString() || len(value.StringValue()) > 256 || !tagValue.MatchString(value.StringValue()) {
+					t.Errorf("invalid cloud tag %s on %s", key, name)
+				}
+			}
 			if v, ok := tags.ObjectValue()["Description"]; ok {
 				fields = append(fields, v)
 			}
