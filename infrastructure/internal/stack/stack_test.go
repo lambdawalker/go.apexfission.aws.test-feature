@@ -1,6 +1,7 @@
 package stack
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -88,6 +89,7 @@ func TestDomainsPreserveExistingResourcesAndUseOnlyChosenProvider(t *testing.T) 
 				if err := runFixture(t, index, provider, m); err != nil {
 					t.Fatal(err)
 				}
+				checkResourceDescriptions(t, m.resources, index)
 				base := map[string]string{"role": "aws:iam/role:Role", "logs": "aws:cloudwatch/logGroup:LogGroup", "policy": "aws:iam/rolePolicy:RolePolicy", "handler": "aws:lambda/function:Function", "api": "aws:apigatewayv2/api:Api", "stage": "aws:apigatewayv2/stage:Stage", "integration": "aws:apigatewayv2/integration:Integration"}
 				routes := []string{"greeting", "health"}
 				if index {
@@ -151,6 +153,55 @@ func TestDomainsPreserveExistingResourcesAndUseOnlyChosenProvider(t *testing.T) 
 					}
 				}
 			})
+		}
+	}
+}
+
+// Check the contract between the report catalog and native resource metadata,
+// including all resources in both DNS variants and the legacy AWS endpoint.
+func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockResourceArgs, index bool) {
+	t.Helper()
+	raw, err := os.ReadFile("../../../deploy.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var manifest struct {
+		DiscoveryStack struct{ ArtifactDescriptions map[string]string }
+	}
+	if err := json.Unmarshal(raw, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	catalog := manifest.DiscoveryStack.ArtifactDescriptions
+	for name, a := range resources {
+		if strings.HasPrefix(a.TypeToken, "pulumi:") {
+			continue
+		}
+		if index && strings.TrimSpace(catalog[name]) == "" {
+			t.Errorf("index resource %s has no purpose in deploy.json", name)
+		}
+		var fields []resource.PropertyValue
+		if v, ok := a.Inputs["description"]; ok {
+			fields = append(fields, v)
+		}
+		if v, ok := a.Inputs["comment"]; ok {
+			fields = append(fields, v)
+		}
+		if tags := a.Inputs["tags"]; tags.IsObject() {
+			if v, ok := tags.ObjectValue()["Description"]; ok {
+				fields = append(fields, v)
+			}
+		}
+		if index {
+			if _, native := indexPurposes[name]; native && len(fields) == 0 && !strings.HasPrefix(a.TypeToken, "aws:route53/") {
+				t.Errorf("index resource %s supports cloud metadata but has none", name)
+			}
+			for _, v := range fields {
+				if !v.IsString() || v.StringValue() != catalog[name] || len(v.StringValue()) > 256 {
+					t.Errorf("native purpose for %s differs from report catalog or exceeds tag limit", name)
+				}
+			}
+		} else if len(fields) != 0 {
+			t.Errorf("index metadata leaked into environment resource %s", name)
 		}
 	}
 }
