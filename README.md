@@ -58,24 +58,65 @@ Once a temporary outage resolves, **Check index status** restores readiness;
 changes to the Lambda code or infrastructure must first be deployed.
 
 Both stacks keep API Gateway access logs for seven days, including request IDs
-and integration errors, without request or response bodies. Pulumi outputs
-`apiLogGroup` and `lambdaLogGroup` identify the CloudWatch groups for persistent
-HTTP 500/502 errors. The HTTP API invokes the Lambda ARN using POST with payload
-format 2.0. The Lambda entry point adapts both the directory and greeting handlers
-to the required `(response, error)` signature; tests invoke the runtime adapter
-with API Gateway events, including an empty environment directory.
+and integration errors without request or response bodies. `apiLogGroup`
+identifies the API logs. Index runtime logs are exported as `listLambdaLogGroup`,
+`beginLambdaLogGroup`, `publishLambdaLogGroup` and `retireLambdaLogGroup`.
+`lambdaLogGroup` remains an alias for the reader logs in the index stack.
 
-The shared index topology and artifact reports describe each resource's role,
-callers, stored data and access boundaries. `DiscoveryStack.ArtifactDescriptions`
-in `deploy.json` covers the directory, Lambda, IAM policy, API routes and
-invocation permissions, both log groups, DNS, TLS validation and domain mapping.
-The wizard separately describes the S3 state bucket used for updates and teardown.
-These purposes also appear in exported HTML, Markdown and JSON for agents.
-Reopen the wizard to update descriptions on saved inventory; generate a new
-artifact report to refresh exported files. AWS descriptions and purpose tags,
-plus Cloudflare DNS comments, take effect on the next shared index deployment.
-Infrastructure tests keep native metadata consistent with the report catalog
-and check coverage for Cloudflare, Route 53 and the default AWS endpoint.
+## One operation per index Lambda
+
+| Lambda | Route | Table access |
+| --- | --- | --- |
+| `listDeploymentEnvironments` | `GET /v1/environments` | `Scan` |
+| `beginDeploymentEnvironmentChange` | `POST /v1/environments/{environment}/changes/begin` | `UpdateItem` |
+| `publishDeploymentEnvironment` | `POST /v1/environments/{environment}/changes/publish` | `UpdateItem` |
+| `retireDeploymentEnvironment` | `POST /v1/environments/{environment}/changes/retire` | `UpdateItem` |
+
+Each operation has a separate executable, archive, IAM role and policy,
+API integration, invocation permission and log group. The public reader cannot
+write to DynamoDB. Each writer rejects other operation paths and bodies and
+requires API Gateway's verified IAM identity. They share transport validation,
+protocol types and the existing DynamoDB store. The app executable handles only
+the greeting app and its health endpoint; it no longer switches to index mode.
+
+`DiscoveryStack.Builds` declares four independent index archives. The wizard
+builds and locks them through preview and apply, passing their paths as
+`listArchive`, `beginArchive`, `publishArchive` and `retireArchive`. Environment
+deployment builds the separate test-app archive.
+
+The directory retains `schemaVersion: 1` and adds
+`"changeProtocol": "operation-paths-v1"`. The updated wizard reads that capability
+before a write. Indexes without the field continue using the legacy `/changes`
+endpoint. Unknown protocols stop the operation; failed writes are never retried
+through another endpoint. Bodies retain `operation`, `revision` and
+`configuration` as appropriate. `begin` reserves a revision while preserving
+the previous published entry. `publish` and `retire` reject stale revisions.
+Retirement retains the revision counter to prevent stale writers from restoring
+a removed entry.
+
+### Upgrade an existing deployment
+
+Pull this version, restart its pinned wizard and deploy the shared index before
+deploying environments. Pulumi aliases adopt `handler`, `role`, `policy`, `logs`
+and `integration` as the read-only operation. Three writers are added and the
+combined `changeRoute` and `changePermission` are removed. The directory table,
+its protection, API, public URL and domain resources keep their identities.
+Review this migration in the saved preview. Older wizard versions cannot write
+to the new index because the combined `/changes` endpoint is removed.
+
+Custom publisher IAM policies must allow `execute-api:Invoke` on the three
+operation paths for their environment. For example,
+`<execution-arn>/$default/POST/v1/environments/dev/changes/begin`, with equivalent
+statements for `publish` and `retire`. Permission for the exact old `.../changes`
+path does not authorize these new paths.
+
+`DiscoveryStack.ArtifactDescriptions` covers every index operation resource and
+its purpose, callers, permissions and diagnostics. AWS metadata and Cloudflare
+comments match the report catalog; the wizard also describes its S3 state bucket.
+Reopen the wizard for updated saved topology descriptions, generate a report for
+new exports, and deploy the index to update cloud metadata. Tests verify all
+three DNS configurations, resource coverage, migration aliases, isolated
+archives and roles, handler authorization and revision fencing.
 
 ## Domain settings and upgrades
 

@@ -70,6 +70,16 @@ func runFixture(t *testing.T, index bool, provider string, m pulumi.MockResource
 		t.Fatal(err)
 	}
 	cfg := map[string]string{"fixture:archive": dir, "fixture:deploymentRegion": "us-east-2"}
+	for _, operation := range []string{"list", "begin", "publish", "retire"} {
+		archive := filepath.Join(dir, operation)
+		if err := os.MkdirAll(archive, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(archive, "bootstrap"), []byte(operation), 0600); err != nil {
+			t.Fatal(err)
+		}
+		cfg["fixture:"+operation+"Archive"] = archive
+	}
 	if provider != "" {
 		cfg["fixture:deploymentDNSProvider"] = provider
 		cfg["fixture:deploymentDomain"] = "example.com"
@@ -94,7 +104,15 @@ func TestDomainsPreserveExistingResourcesAndUseOnlyChosenProvider(t *testing.T) 
 				base := map[string]string{"role": "aws:iam/role:Role", "logs": "aws:cloudwatch/logGroup:LogGroup", "policy": "aws:iam/rolePolicy:RolePolicy", "handler": "aws:lambda/function:Function", "api": "aws:apigatewayv2/api:Api", "stage": "aws:apigatewayv2/stage:Stage", "integration": "aws:apigatewayv2/integration:Integration"}
 				routes := []string{"greeting", "health"}
 				if index {
-					routes = []string{"list", "change"}
+					routes = []string{"list", "begin", "publish", "retire"}
+					for _, name := range []string{"role", "logs", "policy", "handler", "integration"} {
+						delete(base, name)
+					}
+					for _, f := range indexFunctions {
+						for suffix, typ := range map[string]string{"": "aws:lambda/function:Function", "Role": "aws:iam/role:Role", "Logs": "aws:cloudwatch/logGroup:LogGroup", "Policy": "aws:iam/rolePolicy:RolePolicy", "Integration": "aws:apigatewayv2/integration:Integration"} {
+							base[f.name+suffix] = typ
+						}
+					}
 					base["directory"] = "aws:dynamodb/table:Table"
 				}
 				for _, r := range routes {
@@ -112,10 +130,15 @@ func TestDomainsPreserveExistingResourcesAndUseOnlyChosenProvider(t *testing.T) 
 				if m.resources["stage"].Inputs["name"].StringValue() != "$default" {
 					t.Fatal("stage changed")
 				}
-				integration := m.resources["integration"].Inputs
-				if integration["integrationMethod"].StringValue() != "POST" || integration["integrationUri"].StringValue() != "arn:aws:fixture:us-east-2:123456789012:handler" {
-					t.Fatal("HTTP API must invoke the Lambda ARN using POST independently of the public route method")
+				if index {
+					checkIndexIsolation(t, m.resources)
+				} else {
+					integration := m.resources["integration"].Inputs
+					if integration["integrationMethod"].StringValue() != "POST" || integration["integrationUri"].StringValue() != "arn:aws:fixture:us-east-2:123456789012:handler" {
+						t.Fatal("invalid test app integration")
+					}
 				}
+
 				access := m.resources["stage"].Inputs["accessLogSettings"].ObjectValue()
 				if !strings.Contains(access["destinationArn"].StringValue(), "apiLogs") || !strings.Contains(access["format"].StringValue(), "$context.integrationErrorMessage") || !strings.Contains(access["format"].StringValue(), "$context.requestId") {
 					t.Fatal("API Gateway integration failures must have correlated access logs")
@@ -123,9 +146,7 @@ func TestDomainsPreserveExistingResourcesAndUseOnlyChosenProvider(t *testing.T) 
 				if m.resources["apiLogs"].Inputs["retentionInDays"].NumberValue() != 7 {
 					t.Fatal("API logs must have bounded retention")
 				}
-				if index && m.resources["changeRoute"].Inputs["authorizationType"].StringValue() != "AWS_IAM" {
-					t.Fatal("publication route lost IAM auth")
-				}
+
 				if provider == "" {
 					if _, ok := m.resources["domain"]; ok {
 						t.Fatal("legacy stack gained domain")
@@ -224,5 +245,78 @@ func TestWrongOrAmbiguousZoneIsRejected(t *testing.T) {
 	m := &mockCloud{resources: map[string]pulumi.MockResourceArgs{}, zone: "example.com", duplicate: true}
 	if err := runFixture(t, false, "cloudflare", m); err == nil {
 		t.Fatal("ambiguous Cloudflare zone accepted")
+	}
+}
+
+func checkIndexIsolation(t *testing.T, resources map[string]pulumi.MockResourceArgs) {
+	t.Helper()
+	count := 0
+	for _, r := range resources {
+		if r.TypeToken == "aws:lambda/function:Function" {
+			count++
+		}
+	}
+	if count != 4 {
+		t.Fatalf("want four operation Lambdas, got %d", count)
+	}
+	for _, old := range []string{"handler", "role", "policy", "logs", "integration", "changeRoute", "changePermission"} {
+		if _, exists := resources[old]; exists {
+			t.Errorf("legacy multipurpose resource remains: %s", old)
+		}
+	}
+	archives := map[string]bool{}
+	for _, f := range indexFunctions {
+		fn := resources[f.name]
+		roleARN := "arn:aws:fixture:us-east-2:123456789012:" + f.name + "Role"
+		if fn.Inputs["role"].StringValue() != roleARN {
+			t.Errorf("wrong role for %s", f.name)
+		}
+		archive := fn.Inputs["code"].ArchiveValue().Path
+		if archives[archive] || !strings.HasSuffix(archive, f.operation) {
+			t.Errorf("operation archive is not isolated for %s: %s", f.name, archive)
+		}
+		archives[archive] = true
+		if fn.Inputs["loggingConfig"].ObjectValue()["logGroup"].StringValue() != f.name+"Logs" {
+			t.Errorf("shared logs for %s", f.name)
+		}
+		if fn.Inputs["environment"].ObjectValue()["variables"].ObjectValue()["DISCOVERY_TABLE"].StringValue() != "directory" {
+			t.Fatal("directory changed")
+		}
+		var policy struct {
+			Statement []struct {
+				Action   []string
+				Resource string
+			}
+		}
+		if err := json.Unmarshal([]byte(resources[f.name+"Policy"].Inputs["policy"].StringValue()), &policy); err != nil {
+			t.Fatal(err)
+		}
+		if len(policy.Statement) != 2 || len(policy.Statement[0].Action) != 1 || policy.Statement[0].Action[0] != f.action || policy.Statement[0].Resource != "arn:aws:fixture:us-east-2:123456789012:directory" || policy.Statement[1].Resource != "arn:aws:fixture:us-east-2:123456789012:"+f.name+"Logs:*" {
+			t.Fatalf("overbroad or wrong policy for %s: %+v", f.name, policy)
+		}
+		route := resources[f.operation+"Route"].Inputs
+		if route["routeKey"].StringValue() != f.method+" "+f.path || route["authorizationType"].StringValue() != f.auth || route["target"].StringValue() != "integrations/"+f.name+"Integration-id" {
+			t.Errorf("wrong route for %s", f.name)
+		}
+		integration := resources[f.name+"Integration"].Inputs
+		if integration["integrationUri"].StringValue() != "arn:aws:fixture:us-east-2:123456789012:"+f.name || integration["integrationMethod"].StringValue() != "POST" || integration["payloadFormatVersion"].StringValue() != "2.0" {
+			t.Errorf("wrong integration for %s", f.name)
+		}
+		permission := resources[f.operation+"Permission"].Inputs
+		if permission["function"].StringValue() != f.name || permission["sourceArn"].StringValue() != "arn:aws:execute-api:us-east-2:123456789012:fixture/$default/"+f.method+permissionPath(f.path) {
+			t.Errorf("wrong invoke grant for %s", f.name)
+		}
+	}
+	for suffix, old := range map[string]string{"": "handler", "Role": "role", "Policy": "policy", "Logs": "logs", "Integration": "integration"} {
+		aliases := resources["listDeploymentEnvironments"+suffix].RegisterRPC.GetAliases()
+		found := false
+		for _, a := range aliases {
+			if a.GetSpec().GetName() == old || strings.HasSuffix(a.GetUrn(), "::"+old) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("missing migration alias for %s", old)
+		}
 	}
 }

@@ -6,56 +6,16 @@ import (
 
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/apigatewayv2"
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/cloudwatch"
-	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/dynamodb"
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/iam"
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/lambda"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi/config"
 )
 
-// Run retains the logical names of the original YAML stacks so upgrades keep
-// their existing tables, Lambdas, IAM roles, HTTP APIs, routes, and log groups.
+// Run preserves the shared API, directory table and domain resource identities.
 func Run(ctx *pulumi.Context, index bool) error {
 	c := config.New(ctx, "")
 	domain, err := readDomain(c)
-	if err != nil {
-		return err
-	}
-	var table *dynamodb.Table
-	if index {
-		table, err = dynamodb.NewTable(ctx, "directory", &dynamodb.TableArgs{
-			Tags:        indexTags(index, "directory"),
-			BillingMode: pulumi.String("PAY_PER_REQUEST"), HashKey: pulumi.String("id"),
-			Attributes: dynamodb.TableAttributeArray{&dynamodb.TableAttributeArgs{Name: pulumi.String("id"), Type: pulumi.String("S")}},
-		}, pulumi.Protect(true))
-		if err != nil {
-			return err
-		}
-	}
-	role, err := iam.NewRole(ctx, "role", &iam.RoleArgs{Description: indexDescription(index, "role"), Tags: indexTags(index, "role"), AssumeRolePolicy: pulumi.String(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}`)})
-	if err != nil {
-		return err
-	}
-	logs, err := cloudwatch.NewLogGroup(ctx, "logs", &cloudwatch.LogGroupArgs{Tags: indexTags(index, "logs"), RetentionInDays: pulumi.Int(7)})
-	if err != nil {
-		return err
-	}
-	statements := pulumi.Array{pulumi.Map{"Effect": pulumi.String("Allow"), "Action": pulumi.ToStringArray([]string{"logs:CreateLogStream", "logs:PutLogEvents"}), "Resource": pulumi.Sprintf("%s:*", logs.Arn)}}
-	if index {
-		statements = append(statements, pulumi.Map{"Effect": pulumi.String("Allow"), "Action": pulumi.ToStringArray([]string{"dynamodb:Scan", "dynamodb:UpdateItem"}), "Resource": table.Arn})
-	}
-	policyJSON := pulumi.JSONMarshal(pulumi.Map{"Version": pulumi.String("2012-10-17"), "Statement": statements})
-	policy, err := iam.NewRolePolicy(ctx, "policy", &iam.RolePolicyArgs{Role: role.Name, Policy: policyJSON})
-	if err != nil {
-		return err
-	}
-	handlerArgs := &lambda.FunctionArgs{Code: pulumi.NewFileArchive(c.Require("archive")), Role: role.Arn, Handler: pulumi.String("bootstrap"), Runtime: pulumi.String("provided.al2023"), Architectures: pulumi.StringArray{pulumi.String("arm64")}, MemorySize: pulumi.Int(128), Timeout: pulumi.Int(10), LoggingConfig: &lambda.FunctionLoggingConfigArgs{LogFormat: pulumi.String("Text"), LogGroup: logs.Name}}
-	if index {
-		handlerArgs.Description = indexDescription(index, "handler")
-		handlerArgs.Tags = indexTags(index, "handler")
-		handlerArgs.Environment = &lambda.FunctionEnvironmentArgs{Variables: pulumi.StringMap{"DISCOVERY_TABLE": table.Name}}
-	}
-	handler, err := lambda.NewFunction(ctx, "handler", handlerArgs, pulumi.DependsOn([]pulumi.Resource{policy}))
 	if err != nil {
 		return err
 	}
@@ -71,35 +31,18 @@ func Run(ctx *pulumi.Context, index bool) error {
 		Description: indexDescription(index, "stage"), Tags: indexTags(index, "stage"),
 		ApiId: api.ID(), Name: pulumi.String("$default"), AutoDeploy: pulumi.Bool(true),
 		DefaultRouteSettings: &apigatewayv2.StageDefaultRouteSettingsArgs{ThrottlingRateLimit: pulumi.Float64(5), ThrottlingBurstLimit: pulumi.Int(10)},
-		AccessLogSettings: &apigatewayv2.StageAccessLogSettingsArgs{
-			DestinationArn: apiLogs.Arn,
-			Format:         pulumi.String(`{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","integrationError":"$context.integrationErrorMessage"}`),
-		},
+		AccessLogSettings:    &apigatewayv2.StageAccessLogSettingsArgs{DestinationArn: apiLogs.Arn, Format: pulumi.String(`{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","integrationError":"$context.integrationErrorMessage"}`)},
 	})
 	if err != nil {
 		return err
 	}
-	integration, err := apigatewayv2.NewIntegration(ctx, "integration", &apigatewayv2.IntegrationArgs{
-		Description: indexDescription(index, "integration"),
-		ApiId:       api.ID(), IntegrationType: pulumi.String("AWS_PROXY"), IntegrationUri: handler.Arn,
-		IntegrationMethod: pulumi.String("POST"), PayloadFormatVersion: pulumi.String("2.0"),
-	})
-	if err != nil {
-		return err
-	}
-	routes := []struct{ name, method, path, permission, auth string }{{"greeting", "GET", "/greeting", "/greeting", "NONE"}, {"health", "GET", "/health", "/health", "NONE"}}
 	if index {
-		routes = []struct{ name, method, path, permission, auth string }{{"list", "GET", "/v1/environments", "/v1/environments", "NONE"}, {"change", "POST", "/v1/environments/{environment}/changes", "/v1/environments/*/changes", "AWS_IAM"}}
+		err = deployIndexFunctions(ctx, c, api)
+	} else {
+		err = deployTestApp(ctx, c, api)
 	}
-	for _, r := range routes {
-		_, err = apigatewayv2.NewRoute(ctx, r.name+"Route", &apigatewayv2.RouteArgs{ApiId: api.ID(), RouteKey: pulumi.String(r.method + " " + r.path), AuthorizationType: pulumi.String(r.auth), Target: pulumi.Sprintf("integrations/%s", integration.ID())})
-		if err != nil {
-			return err
-		}
-		_, err = lambda.NewPermission(ctx, r.name+"Permission", &lambda.PermissionArgs{Action: pulumi.String("lambda:InvokeFunction"), Function: handler.Name, Principal: pulumi.String("apigateway.amazonaws.com"), SourceArn: pulumi.Sprintf("%s/$default/%s%s", api.ExecutionArn, r.method, r.permission)})
-		if err != nil {
-			return err
-		}
+	if err != nil {
+		return err
 	}
 	endpoint := api.ApiEndpoint
 	if domain.Provider != "" {
@@ -109,7 +52,6 @@ func Run(ctx *pulumi.Context, index bool) error {
 		}
 	}
 	ctx.Export("apiLogGroup", apiLogs.Name)
-	ctx.Export("lambdaLogGroup", logs.Name)
 	if index {
 		ctx.Export("discoveryURL", pulumi.Sprintf("%s/v1/environments", endpoint))
 		ctx.Export("discoveryRegion", pulumi.String(c.Require("deploymentRegion")))
@@ -118,4 +60,45 @@ func Run(ctx *pulumi.Context, index bool) error {
 		ctx.Export("testAppURL", endpoint)
 	}
 	return nil
+}
+
+const lambdaTrust = `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}`
+
+func deployTestApp(ctx *pulumi.Context, c *config.Config, api *apigatewayv2.Api) error {
+	role, err := iam.NewRole(ctx, "role", &iam.RoleArgs{AssumeRolePolicy: pulumi.String(lambdaTrust)})
+	if err != nil {
+		return err
+	}
+	logs, err := cloudwatch.NewLogGroup(ctx, "logs", &cloudwatch.LogGroupArgs{RetentionInDays: pulumi.Int(7)})
+	if err != nil {
+		return err
+	}
+	policy, err := iam.NewRolePolicy(ctx, "policy", &iam.RolePolicyArgs{Role: role.Name, Policy: pulumi.Sprintf(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Action":["logs:CreateLogStream","logs:PutLogEvents"],"Resource":%q}]}`, pulumi.Sprintf("%s:*", logs.Arn))})
+	if err != nil {
+		return err
+	}
+	handler, err := lambda.NewFunction(ctx, "handler", &lambda.FunctionArgs{Code: pulumi.NewFileArchive(c.Require("archive")), Role: role.Arn, Handler: pulumi.String("bootstrap"), Runtime: pulumi.String("provided.al2023"), Architectures: pulumi.StringArray{pulumi.String("arm64")}, MemorySize: pulumi.Int(128), Timeout: pulumi.Int(10), LoggingConfig: &lambda.FunctionLoggingConfigArgs{LogFormat: pulumi.String("Text"), LogGroup: logs.Name}}, pulumi.DependsOn([]pulumi.Resource{policy}))
+	if err != nil {
+		return err
+	}
+	integration, err := apigatewayv2.NewIntegration(ctx, "integration", &apigatewayv2.IntegrationArgs{ApiId: api.ID(), IntegrationType: pulumi.String("AWS_PROXY"), IntegrationUri: handler.Arn, IntegrationMethod: pulumi.String("POST"), PayloadFormatVersion: pulumi.String("2.0")})
+	if err != nil {
+		return err
+	}
+	for _, name := range []string{"greeting", "health"} {
+		if err := functionRoute(ctx, api, integration, handler, name, "GET", "/"+name, "NONE"); err != nil {
+			return err
+		}
+	}
+	ctx.Export("lambdaLogGroup", logs.Name)
+	return nil
+}
+
+func functionRoute(ctx *pulumi.Context, api *apigatewayv2.Api, integration *apigatewayv2.Integration, handler *lambda.Function, name, method, path, auth string) error {
+	_, err := apigatewayv2.NewRoute(ctx, name+"Route", &apigatewayv2.RouteArgs{ApiId: api.ID(), RouteKey: pulumi.String(method + " " + path), AuthorizationType: pulumi.String(auth), Target: pulumi.Sprintf("integrations/%s", integration.ID())})
+	if err != nil {
+		return err
+	}
+	_, err = lambda.NewPermission(ctx, name+"Permission", &lambda.PermissionArgs{Action: pulumi.String("lambda:InvokeFunction"), Function: handler.Name, Principal: pulumi.String("apigateway.amazonaws.com"), SourceArn: pulumi.Sprintf("%s/$default/%s%s", api.ExecutionArn, method, permissionPath(path))})
+	return err
 }
