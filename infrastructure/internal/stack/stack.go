@@ -24,6 +24,7 @@ func Run(ctx *pulumi.Context, index bool) error {
 	var table *dynamodb.Table
 	if index {
 		table, err = dynamodb.NewTable(ctx, "directory", &dynamodb.TableArgs{
+			Tags:        indexTags(index, "directory"),
 			BillingMode: pulumi.String("PAY_PER_REQUEST"), HashKey: pulumi.String("id"),
 			Attributes: dynamodb.TableAttributeArray{&dynamodb.TableAttributeArgs{Name: pulumi.String("id"), Type: pulumi.String("S")}},
 		}, pulumi.Protect(true))
@@ -31,11 +32,11 @@ func Run(ctx *pulumi.Context, index bool) error {
 			return err
 		}
 	}
-	role, err := iam.NewRole(ctx, "role", &iam.RoleArgs{AssumeRolePolicy: pulumi.String(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}`)})
+	role, err := iam.NewRole(ctx, "role", &iam.RoleArgs{Description: indexDescription(index, "role"), Tags: indexTags(index, "role"), AssumeRolePolicy: pulumi.String(`{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}`)})
 	if err != nil {
 		return err
 	}
-	logs, err := cloudwatch.NewLogGroup(ctx, "logs", &cloudwatch.LogGroupArgs{RetentionInDays: pulumi.Int(7)})
+	logs, err := cloudwatch.NewLogGroup(ctx, "logs", &cloudwatch.LogGroupArgs{Tags: indexTags(index, "logs"), RetentionInDays: pulumi.Int(7)})
 	if err != nil {
 		return err
 	}
@@ -50,21 +51,24 @@ func Run(ctx *pulumi.Context, index bool) error {
 	}
 	handlerArgs := &lambda.FunctionArgs{Code: pulumi.NewFileArchive(c.Require("archive")), Role: role.Arn, Handler: pulumi.String("bootstrap"), Runtime: pulumi.String("provided.al2023"), Architectures: pulumi.StringArray{pulumi.String("arm64")}, MemorySize: pulumi.Int(128), Timeout: pulumi.Int(10), LoggingConfig: &lambda.FunctionLoggingConfigArgs{LogFormat: pulumi.String("Text"), LogGroup: logs.Name}}
 	if index {
+		handlerArgs.Description = indexDescription(index, "handler")
+		handlerArgs.Tags = indexTags(index, "handler")
 		handlerArgs.Environment = &lambda.FunctionEnvironmentArgs{Variables: pulumi.StringMap{"DISCOVERY_TABLE": table.Name}}
 	}
 	handler, err := lambda.NewFunction(ctx, "handler", handlerArgs, pulumi.DependsOn([]pulumi.Resource{policy}))
 	if err != nil {
 		return err
 	}
-	api, err := apigatewayv2.NewApi(ctx, "api", &apigatewayv2.ApiArgs{ProtocolType: pulumi.String("HTTP")})
+	api, err := apigatewayv2.NewApi(ctx, "api", &apigatewayv2.ApiArgs{Description: indexDescription(index, "api"), Tags: indexTags(index, "api"), ProtocolType: pulumi.String("HTTP")})
 	if err != nil {
 		return err
 	}
-	apiLogs, err := cloudwatch.NewLogGroup(ctx, "apiLogs", &cloudwatch.LogGroupArgs{RetentionInDays: pulumi.Int(7)})
+	apiLogs, err := cloudwatch.NewLogGroup(ctx, "apiLogs", &cloudwatch.LogGroupArgs{Tags: indexTags(index, "apiLogs"), RetentionInDays: pulumi.Int(7)})
 	if err != nil {
 		return err
 	}
 	stage, err := apigatewayv2.NewStage(ctx, "stage", &apigatewayv2.StageArgs{
+		Description: indexDescription(index, "stage"), Tags: indexTags(index, "stage"),
 		ApiId: api.ID(), Name: pulumi.String("$default"), AutoDeploy: pulumi.Bool(true),
 		DefaultRouteSettings: &apigatewayv2.StageDefaultRouteSettingsArgs{ThrottlingRateLimit: pulumi.Float64(5), ThrottlingBurstLimit: pulumi.Int(10)},
 		AccessLogSettings: &apigatewayv2.StageAccessLogSettingsArgs{
@@ -76,7 +80,8 @@ func Run(ctx *pulumi.Context, index bool) error {
 		return err
 	}
 	integration, err := apigatewayv2.NewIntegration(ctx, "integration", &apigatewayv2.IntegrationArgs{
-		ApiId: api.ID(), IntegrationType: pulumi.String("AWS_PROXY"), IntegrationUri: handler.Arn,
+		Description: indexDescription(index, "integration"),
+		ApiId:       api.ID(), IntegrationType: pulumi.String("AWS_PROXY"), IntegrationUri: handler.Arn,
 		IntegrationMethod: pulumi.String("POST"), PayloadFormatVersion: pulumi.String("2.0"),
 	})
 	if err != nil {
@@ -98,7 +103,7 @@ func Run(ctx *pulumi.Context, index bool) error {
 	}
 	endpoint := api.ApiEndpoint
 	if domain.Provider != "" {
-		endpoint, err = customDomain(ctx, domain, api, stage)
+		endpoint, err = customDomain(ctx, domain, api, stage, index)
 		if err != nil {
 			return fmt.Errorf("configure domain: %w", err)
 		}

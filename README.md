@@ -65,6 +65,18 @@ format 2.0. The Lambda entry point adapts both the directory and greeting handle
 to the required `(response, error)` signature; tests invoke the runtime adapter
 with API Gateway events, including an empty environment directory.
 
+The shared index topology and artifact reports describe each resource's role,
+callers, stored data and access boundaries. `DiscoveryStack.ArtifactDescriptions`
+in `deploy.json` covers the directory, Lambda, IAM policy, API routes and
+invocation permissions, both log groups, DNS, TLS validation and domain mapping.
+The wizard separately describes the S3 state bucket used for updates and teardown.
+These purposes also appear in exported HTML, Markdown and JSON for agents.
+Reopen the wizard to update descriptions on saved inventory; generate a new
+artifact report to refresh exported files. AWS descriptions and purpose tags,
+plus Cloudflare DNS comments, take effect on the next shared index deployment.
+Infrastructure tests keep native metadata consistent with the report catalog
+and check coverage for Cloudflare, Route 53 and the default AWS endpoint.
+
 ## Domain settings and upgrades
 
 The shared index and every environment show the same **Domain** panel, alongside
