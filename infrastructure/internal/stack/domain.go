@@ -70,7 +70,7 @@ func dnsRecord(ctx *pulumi.Context, d domainSettings, name string, recordName, r
 			"zoneId": pulumi.String(d.ZoneID), "name": recordName, "type": recordType, "content": value, "ttl": pulumi.Int(60), "proxied": pulumi.Bool(false),
 		}
 		if index {
-			args["comment"] = pulumi.String(indexPurposes[name])
+			args["comment"] = pulumi.String(indexDNSComments[name])
 		}
 		err := ctx.RegisterResource("cloudflare:index/dnsRecord:DnsRecord", name, args, record, pulumi.Version(cloudflareVersion))
 		return record, err

@@ -111,8 +111,10 @@ statements for `publish` and `retire`. Permission for the exact old `.../changes
 path does not authorize these new paths.
 
 `DiscoveryStack.ArtifactDescriptions` covers every index operation resource and
-its purpose, callers, permissions and diagnostics. AWS metadata and Cloudflare
-comments match the report catalog; the wizard also describes its S3 state bucket.
+its purpose, callers, permissions and diagnostics. AWS metadata matches the
+report catalog. Cloudflare DNS comments use concise summaries of at most 100
+characters to support Free zones; the detailed descriptions remain in the
+wizard and reports. The wizard also describes its S3 state bucket.
 Reopen the wizard for updated saved topology descriptions, generate a report for
 new exports, and deploy the index to update cloud metadata. Tests verify all
 three DNS configurations, resource coverage, migration aliases, isolated

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi"
@@ -179,6 +180,25 @@ func TestDomainsPreserveExistingResourcesAndUseOnlyChosenProvider(t *testing.T) 
 	}
 }
 
+func TestCloudflareDNSCommentsRespectFreePlanLimit(t *testing.T) {
+	m := &mockCloud{resources: map[string]pulumi.MockResourceArgs{}, zone: "example.com"}
+	if err := runFixture(t, true, "cloudflare", m); err != nil {
+		t.Fatal(err)
+	}
+	// https://developers.cloudflare.com/dns/manage-dns-records/reference/record-attributes/
+	for _, name := range []string{"certificateDNS", "domainDNS"} {
+		comment := m.resources[name].Inputs["comment"]
+		if !comment.IsString() {
+			t.Errorf("%s must explain its purpose in a DNS comment", name)
+			continue
+		}
+		value := comment.StringValue()
+		if strings.TrimSpace(value) == "" || utf8.RuneCountInString(value) > 100 || strings.ContainsAny(value, "\r\n") {
+			t.Errorf("%s comment must be nonempty, single-line and at most 100 characters; got %d: %q", name, utf8.RuneCountInString(value), value)
+		}
+	}
+}
+
 // Check the contract between the report catalog and native resource metadata,
 // including all resources in both DNS variants and the legacy AWS endpoint.
 func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockResourceArgs, index bool) {
@@ -225,9 +245,13 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 			if _, native := indexPurposes[name]; native && len(fields) == 0 && !strings.HasPrefix(a.TypeToken, "aws:route53/") {
 				t.Errorf("index resource %s supports cloud metadata but has none", name)
 			}
+			expected := catalog[name]
+			if a.TypeToken == "cloudflare:index/dnsRecord:DnsRecord" {
+				expected = indexDNSComments[name]
+			}
 			for _, v := range fields {
-				if !v.IsString() || v.StringValue() != catalog[name] || len(v.StringValue()) > 256 {
-					t.Errorf("native purpose for %s differs from report catalog or exceeds tag limit", name)
+				if strings.TrimSpace(expected) == "" || !v.IsString() || v.StringValue() != expected || len(v.StringValue()) > 256 {
+					t.Errorf("native purpose for %s differs from its catalog description or DNS summary, or exceeds tag limit", name)
 				}
 			}
 		} else if len(fields) != 0 {
