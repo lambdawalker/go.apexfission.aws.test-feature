@@ -3,7 +3,8 @@ package stack
 import "github.com/pulumi/pulumi/sdk/v3/go/pulumi"
 
 // Keep cloud-console purposes aligned with DiscoveryStack.ArtifactDescriptions
-// in deploy.json. The infrastructure tests check both surfaces and full catalog coverage.
+// in deploy.json. Cloudflare uses the shorter summaries below. The infrastructure
+// tests check both surfaces and full catalog coverage.
 var indexPurposes = map[string]string{
 	"api":                              "Exposes the shared environment directory over HTTPS. Public GET lists environments. Separate IAM-authorized POST routes reserve revisions and publish or retire entries.",
 	"apiLogs":                          "Keeps shared index API Gateway request IDs with routes and HTTP statuses plus integration errors for 7 days. Use request IDs to investigate failed Lambda invocations. Request and response bodies are excluded.",
@@ -29,6 +30,13 @@ var indexPurposes = map[string]string{
 	"retireDeploymentEnvironmentLogs":             "Keeps retireDeploymentEnvironment runtime and application logs for 7 days. Use these logs to investigate failures of the retire operation.",
 	"retireDeploymentEnvironmentRole":             "Execution identity for retireDeploymentEnvironment. Assumed only by this operation Lambda.",
 	"stage":                                       "Publishes shared index routes on the default API stage with a 5 requests/second rate limit and burst limit of 10. Sends request status and integration errors to the API access log group.",
+}
+
+// Cloudflare Free zones limit DNS comments to 100 characters. Keep the full
+// purposes above and in deploy.json; these summaries only go to Cloudflare.
+var indexDNSComments = map[string]string{
+	"certificateDNS": "Validates the shared index TLS certificate with ACM. Keep this CNAME for automatic renewal.",
+	"domainDNS":      "Routes the shared index hostname to API Gateway. DNS only; Cloudflare proxy disabled.",
 }
 
 func indexDescription(index bool, name string) pulumi.StringPtrInput {
