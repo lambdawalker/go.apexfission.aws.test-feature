@@ -14,6 +14,12 @@
   "Outputs": [
     "testAppURL"
   ],
+  "ArtifactAttachments": {
+    "listPermission": "listDeploymentEnvironments",
+    "beginPermission": "beginDeploymentEnvironmentChange",
+    "publishPermission": "publishDeploymentEnvironment",
+    "retirePermission": "retireDeploymentEnvironment"
+  },
   "Discovery": {
     "APIURL": "testAppURL",
     "ProbeMethod": "GET",
