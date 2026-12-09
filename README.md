@@ -123,8 +123,10 @@ archives and roles, handler authorization and revision fencing.
 In artifact details, hover or keyboard-focus a **Depends on** or **Used by** item
 to highlight it in amber in both the topology and artifact tree. The selected
 artifact retains its blue outline. Collapsed or filtered targets appear only
-for the preview, and clicking the item selects it. Pull the updated wizard pin
-and restart the wizard to use this interaction; no cloud deployment is needed.
+for the preview, and clicking the item selects it. These outlines follow the
+artifact models; platform borders keep their normal appearance. Pull the updated
+wizard pin and restart the wizard to use this interaction; no cloud deployment
+is needed.
 
 ## Domain settings and upgrades
 
