@@ -3,6 +3,7 @@ module github.com/lambdawalker/go.apexfission.aws.test-feature/infrastructure
 go 1.27.3
 
 require (
+	github.com/lambdawalker/go.infra.composer v0.0.0-20261210014039-ec8d7ed33b8e
 	github.com/pulumi/pulumi-aws/sdk/v7 v7.55.0
 	github.com/pulumi/pulumi/sdk/v3 v3.274.0
 )

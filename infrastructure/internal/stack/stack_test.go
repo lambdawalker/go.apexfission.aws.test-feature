@@ -3,12 +3,15 @@ package stack
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/lambdawalker/go.infra.composer/reporting"
+	"github.com/lambdawalker/go.infra.composer/reporting/pulumicli"
 	"os"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/pulumi/pulumi/sdk/v3/go/common/resource"
@@ -214,6 +217,41 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		t.Fatal(err)
 	}
+	// Feed the report reader the same resource identities, inputs and dependency
+	// fields it receives in a Pulumi stack export.
+	var rows []map[string]any
+	for name, a := range resources {
+		urn := "urn:pulumi:dev::fixture::" + a.TypeToken + "::" + name
+		props := map[string][]string{}
+		for key, deps := range a.RegisterRPC.GetPropertyDependencies() {
+			props[key] = deps.GetUrns()
+		}
+		inputs := map[string]any{}
+		for _, key := range []resource.PropertyKey{"function", "role", "apiId", "domainName", "loggingConfig", "accessLogSettings"} {
+			if val, ok := a.Inputs[key]; ok {
+				inputs[string(key)] = val.Mappable()
+			}
+		}
+		rows = append(rows, map[string]any{"urn": urn, "custom": true, "type": a.TypeToken, "id": name + "-id", "inputs": inputs,
+			"outputs":      map[string]string{"name": name, "arn": "arn:aws:fixture:us-east-2:123456789012:" + name},
+			"dependencies": a.RegisterRPC.GetDependencies(), "propertyDependencies": props})
+	}
+	export, err := json.Marshal(map[string]any{"deployment": map[string]any{"resources": rows}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := pulumicli.ReadState(strings.NewReader(string(export)), time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	links := reporting.ResolveAttachments(items, manifest.ArtifactAttachments)
+	hosts := map[string]string{}
+	for _, a := range items {
+		if key := links[a.Key]; key != "" {
+			parts := strings.Split(key, "::")
+			hosts[a.Name] = parts[len(parts)-1]
+		}
+	}
 	catalog := manifest.DiscoveryStack.ArtifactDescriptions
 	// IAM and CloudWatch Logs restrict tag punctuation in addition to length.
 	// https://docs.aws.amazon.com/AmazonCloudWatchLogs/latest/APIReference/API_TagResource.html
@@ -222,7 +260,7 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 		if strings.HasPrefix(a.TypeToken, "pulumi:") {
 			continue
 		}
-		checkReportHost(t, a, manifest.ArtifactAttachments[name], resources)
+		checkReportHost(t, a, hosts[name], resources)
 		if index && strings.TrimSpace(catalog[name]) == "" {
 			t.Errorf("index resource %s has no purpose in deploy.json", name)
 		}
@@ -347,7 +385,7 @@ func checkIndexIsolation(t *testing.T, resources map[string]pulumi.MockResourceA
 	}
 }
 
-// Check the sparse-report fallback against the resources registered by Pulumi.
+// Check the discovered report hierarchy against the resources registered by Pulumi.
 func checkReportHost(t *testing.T, a pulumi.MockResourceArgs, host string, resources map[string]pulumi.MockResourceArgs) {
 	t.Helper()
 	parent := resources[host]
