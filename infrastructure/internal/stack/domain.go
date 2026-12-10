@@ -28,19 +28,19 @@ func readDomain(c *config.Config) (domainSettings, error) {
 	return d, nil
 }
 
-func customDomain(ctx *pulumi.Context, d domainSettings, api *apigatewayv2.Api, stage *apigatewayv2.Stage, index bool) (pulumi.StringOutput, error) {
+func customDomain(ctx *pulumi.Context, d domainSettings, api *apigatewayv2.Api, stage *apigatewayv2.Stage) (pulumi.StringOutput, error) {
 	empty := pulumi.String("").ToStringOutput()
 	zoneID, err := resolveDNSZone(ctx, d)
 	if err != nil {
 		return empty, err
 	}
 	d.ZoneID = zoneID
-	cert, err := acm.NewCertificate(ctx, "domainCertificate", &acm.CertificateArgs{Tags: indexTags(index, "domainCertificate"), DomainName: pulumi.String(d.Hostname), ValidationMethod: pulumi.String("DNS")})
+	cert, err := acm.NewCertificate(ctx, "domainCertificate", &acm.CertificateArgs{DomainName: pulumi.String(d.Hostname), ValidationMethod: pulumi.String("DNS")})
 	if err != nil {
 		return empty, err
 	}
 	validation := cert.DomainValidationOptions.Index(pulumi.Int(0))
-	validationRecord, err := dnsRecord(ctx, d, "certificateDNS", validation.ResourceRecordName().Elem(), validation.ResourceRecordType().Elem(), validation.ResourceRecordValue().Elem(), index)
+	validationRecord, err := dnsRecord(ctx, d, "certificateDNS", validation.ResourceRecordName().Elem(), validation.ResourceRecordType().Elem(), validation.ResourceRecordValue().Elem())
 	if err != nil {
 		return empty, err
 	}
@@ -48,7 +48,7 @@ func customDomain(ctx *pulumi.Context, d domainSettings, api *apigatewayv2.Api, 
 	if err != nil {
 		return empty, err
 	}
-	domain, err := apigatewayv2.NewDomainName(ctx, "domain", &apigatewayv2.DomainNameArgs{Tags: indexTags(index, "domain"), DomainName: pulumi.String(d.Hostname), DomainNameConfiguration: &apigatewayv2.DomainNameDomainNameConfigurationArgs{CertificateArn: validated.CertificateArn, EndpointType: pulumi.String("REGIONAL"), SecurityPolicy: pulumi.String("TLS_1_2")}})
+	domain, err := apigatewayv2.NewDomainName(ctx, "domain", &apigatewayv2.DomainNameArgs{DomainName: pulumi.String(d.Hostname), DomainNameConfiguration: &apigatewayv2.DomainNameDomainNameConfigurationArgs{CertificateArn: validated.CertificateArn, EndpointType: pulumi.String("REGIONAL"), SecurityPolicy: pulumi.String("TLS_1_2")}})
 	if err != nil {
 		return empty, err
 	}
@@ -56,21 +56,18 @@ func customDomain(ctx *pulumi.Context, d domainSettings, api *apigatewayv2.Api, 
 	if err != nil {
 		return empty, err
 	}
-	_, err = dnsRecord(ctx, d, "domainDNS", pulumi.String(d.Hostname), pulumi.String("CNAME"), domain.DomainNameConfiguration.TargetDomainName().Elem(), index)
+	_, err = dnsRecord(ctx, d, "domainDNS", pulumi.String(d.Hostname), pulumi.String("CNAME"), domain.DomainNameConfiguration.TargetDomainName().Elem())
 	if err != nil {
 		return empty, err
 	}
 	return pulumi.String("https://" + d.Hostname).ToStringOutput(), nil
 }
 
-func dnsRecord(ctx *pulumi.Context, d domainSettings, name string, recordName, recordType, value pulumi.StringInput, index bool) (pulumi.Resource, error) {
+func dnsRecord(ctx *pulumi.Context, d domainSettings, name string, recordName, recordType, value pulumi.StringInput) (pulumi.Resource, error) {
 	if d.Provider == "cloudflare" {
 		record := &pulumi.CustomResourceState{}
 		args := pulumi.Map{
 			"zoneId": pulumi.String(d.ZoneID), "name": recordName, "type": recordType, "content": value, "ttl": pulumi.Int(60), "proxied": pulumi.Bool(false),
-		}
-		if index {
-			args["comment"] = pulumi.String(indexDNSComments[name])
 		}
 		err := ctx.RegisterResource("cloudflare:index/dnsRecord:DnsRecord", name, args, record, pulumi.Version(cloudflareVersion))
 		return record, err

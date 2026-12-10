@@ -1,4 +1,4 @@
-// Package stack provisions the shared index and greeting app with the same DNS policy.
+// Package stack provisions the greeting environment.
 package stack
 
 import (
@@ -12,23 +12,22 @@ import (
 	"github.com/pulumi/pulumi/sdk/v3/go/pulumi/config"
 )
 
-// Run preserves the shared API, directory table and domain resource identities.
-func Run(ctx *pulumi.Context, index bool) error {
+// Run provisions the greeting API and optional custom domain.
+func Run(ctx *pulumi.Context) error {
 	c := config.New(ctx, "")
 	domain, err := readDomain(c)
 	if err != nil {
 		return err
 	}
-	api, err := apigatewayv2.NewApi(ctx, "api", &apigatewayv2.ApiArgs{Description: indexDescription(index, "api"), Tags: indexTags(index, "api"), ProtocolType: pulumi.String("HTTP")})
+	api, err := apigatewayv2.NewApi(ctx, "api", &apigatewayv2.ApiArgs{ProtocolType: pulumi.String("HTTP")})
 	if err != nil {
 		return err
 	}
-	apiLogs, err := cloudwatch.NewLogGroup(ctx, "apiLogs", &cloudwatch.LogGroupArgs{Tags: indexTags(index, "apiLogs"), RetentionInDays: pulumi.Int(7)})
+	apiLogs, err := cloudwatch.NewLogGroup(ctx, "apiLogs", &cloudwatch.LogGroupArgs{RetentionInDays: pulumi.Int(7)})
 	if err != nil {
 		return err
 	}
 	stage, err := apigatewayv2.NewStage(ctx, "stage", &apigatewayv2.StageArgs{
-		Description: indexDescription(index, "stage"), Tags: indexTags(index, "stage"),
 		ApiId: api.ID(), Name: pulumi.String("$default"), AutoDeploy: pulumi.Bool(true),
 		DefaultRouteSettings: &apigatewayv2.StageDefaultRouteSettingsArgs{ThrottlingRateLimit: pulumi.Float64(5), ThrottlingBurstLimit: pulumi.Int(10)},
 		AccessLogSettings:    &apigatewayv2.StageAccessLogSettingsArgs{DestinationArn: apiLogs.Arn, Format: pulumi.String(`{"requestId":"$context.requestId","routeKey":"$context.routeKey","status":"$context.status","integrationError":"$context.integrationErrorMessage"}`)},
@@ -36,29 +35,19 @@ func Run(ctx *pulumi.Context, index bool) error {
 	if err != nil {
 		return err
 	}
-	if index {
-		err = deployIndexFunctions(ctx, c, api)
-	} else {
-		err = deployTestApp(ctx, c, api)
-	}
+	err = deployTestApp(ctx, c, api)
 	if err != nil {
 		return err
 	}
 	endpoint := api.ApiEndpoint
 	if domain.Provider != "" {
-		endpoint, err = customDomain(ctx, domain, api, stage, index)
+		endpoint, err = customDomain(ctx, domain, api, stage)
 		if err != nil {
 			return fmt.Errorf("configure domain: %w", err)
 		}
 	}
 	ctx.Export("apiLogGroup", apiLogs.Name)
-	if index {
-		ctx.Export("discoveryURL", pulumi.Sprintf("%s/v1/environments", endpoint))
-		ctx.Export("discoveryRegion", pulumi.String(c.Require("deploymentRegion")))
-		ctx.Export("discoveryExecutionArn", api.ExecutionArn)
-	} else {
-		ctx.Export("testAppURL", endpoint)
-	}
+	ctx.Export("testAppURL", endpoint)
 	return nil
 }
 
@@ -99,6 +88,6 @@ func functionRoute(ctx *pulumi.Context, api *apigatewayv2.Api, integration *apig
 	if err != nil {
 		return err
 	}
-	_, err = lambda.NewPermission(ctx, name+"Permission", &lambda.PermissionArgs{Action: pulumi.String("lambda:InvokeFunction"), Function: handler.Name, Principal: pulumi.String("apigateway.amazonaws.com"), SourceArn: pulumi.Sprintf("%s/$default/%s%s", api.ExecutionArn, method, permissionPath(path))})
+	_, err = lambda.NewPermission(ctx, name+"Permission", &lambda.PermissionArgs{Action: pulumi.String("lambda:InvokeFunction"), Function: handler.Name, Principal: pulumi.String("apigateway.amazonaws.com"), SourceArn: pulumi.Sprintf("%s/$default/%s%s", api.ExecutionArn, method, path)})
 	return err
 }

@@ -83,37 +83,34 @@ func TestSubdomainUsesParentZoneWithoutChangingStackHostname(t *testing.T) {
 			id = "ZPARENT"
 		}
 		for _, explicit := range []bool{false, true} {
-			for _, index := range []bool{false, true} {
-				t.Run(fmt.Sprintf("%s/explicit=%t/index=%t", provider, explicit, index), func(t *testing.T) {
-					m := newZoneCloud(zoneFixture{id, "apexfission.com.", false})
-					host := "env-dev-fox-8bc9f7858027." + base
-					if index {
-						host = "index-fox-8bc9f7858027." + base
+
+			t.Run(fmt.Sprintf("%s/explicit=%t", provider, explicit), func(t *testing.T) {
+				m := newZoneCloud(zoneFixture{id, "apexfission.com.", false})
+				host := "env-dev-fox-8bc9f7858027." + base
+
+				cfg := map[string]string{"deploymentDomain": base, "deploymentHostname": host}
+				if explicit {
+					cfg["deploymentDNSZoneID"] = id
+				}
+				if err := runFixture(t, provider, m, cfg); err != nil {
+					t.Fatal(err)
+				}
+				for _, name := range []string{"certificateDNS", "domainDNS"} {
+					r := m.resources[name]
+					if r.Inputs["zoneId"].StringValue() != id {
+						t.Fatal("wrong zone", name)
 					}
-					cfg := map[string]string{"deploymentDomain": base, "deploymentHostname": host}
-					if explicit {
-						cfg["deploymentDNSZoneID"] = id
+				}
+				if m.resources["domainDNS"].Inputs["name"].StringValue() != host || m.resources["domainCertificate"].Inputs["domainName"].StringValue() != host {
+					t.Fatal("base subdomain was lost")
+				}
+				if provider == "cloudflare" && !explicit {
+					want := []string{"cloudflare:index/getZones:getZones demo.test.apexfission.com", "cloudflare:index/getZones:getZones test.apexfission.com", "cloudflare:index/getZones:getZones apexfission.com"}
+					if !reflect.DeepEqual(m.calls, want) {
+						t.Fatalf("lookups %v", m.calls)
 					}
-					if err := runFixture(t, index, provider, m, cfg); err != nil {
-						t.Fatal(err)
-					}
-					for _, name := range []string{"certificateDNS", "domainDNS"} {
-						r := m.resources[name]
-						if r.Inputs["zoneId"].StringValue() != id {
-							t.Fatal("wrong zone", name)
-						}
-					}
-					if m.resources["domainDNS"].Inputs["name"].StringValue() != host || m.resources["domainCertificate"].Inputs["domainName"].StringValue() != host {
-						t.Fatal("base subdomain was lost")
-					}
-					if provider == "cloudflare" && !explicit {
-						want := []string{"cloudflare:index/getZones:getZones demo.test.apexfission.com", "cloudflare:index/getZones:getZones test.apexfission.com", "cloudflare:index/getZones:getZones apexfission.com"}
-						if !reflect.DeepEqual(m.calls, want) {
-							t.Fatalf("lookups %v", m.calls)
-						}
-					}
-				})
-			}
+				}
+			})
 		}
 	}
 }
