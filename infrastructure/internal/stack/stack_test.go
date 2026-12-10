@@ -208,7 +208,8 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 		t.Fatal(err)
 	}
 	var manifest struct {
-		DiscoveryStack struct{ ArtifactDescriptions map[string]string }
+		ArtifactAttachments map[string]string
+		DiscoveryStack      struct{ ArtifactDescriptions map[string]string }
 	}
 	if err := json.Unmarshal(raw, &manifest); err != nil {
 		t.Fatal(err)
@@ -221,6 +222,7 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 		if strings.HasPrefix(a.TypeToken, "pulumi:") {
 			continue
 		}
+		checkReportHost(t, a, manifest.ArtifactAttachments[name], resources)
 		if index && strings.TrimSpace(catalog[name]) == "" {
 			t.Errorf("index resource %s has no purpose in deploy.json", name)
 		}
@@ -342,5 +344,49 @@ func checkIndexIsolation(t *testing.T, resources map[string]pulumi.MockResourceA
 		if !found {
 			t.Errorf("missing migration alias for %s", old)
 		}
+	}
+}
+
+// Check the sparse-report fallback against the resources registered by Pulumi.
+func checkReportHost(t *testing.T, a pulumi.MockResourceArgs, host string, resources map[string]pulumi.MockResourceArgs) {
+	t.Helper()
+	parent := resources[host]
+	arn := func(name string) string { return "arn:aws:fixture:us-east-2:123456789012:" + name }
+	input := func(key resource.PropertyKey) string {
+		v := a.Inputs[key]
+		if v.IsString() {
+			return v.StringValue()
+		}
+		return ""
+	}
+	valid := false
+	switch a.TypeToken {
+	case "aws:lambda/function:Function", "aws:apigatewayv2/api:Api", "aws:dynamodb/table:Table", "aws:acm/certificate:Certificate", "aws:apigatewayv2/domainName:DomainName":
+		valid = host == ""
+	case "aws:apigatewayv2/route:Route", "aws:apigatewayv2/stage:Stage", "aws:apigatewayv2/integration:Integration":
+		valid = parent.TypeToken == "aws:apigatewayv2/api:Api" && input("apiId") == host+"-id"
+	case "aws:lambda/permission:Permission":
+		valid = parent.TypeToken == "aws:lambda/function:Function" && input("function") == host
+	case "aws:iam/rolePolicy:RolePolicy":
+		valid = parent.TypeToken == "aws:iam/role:Role" && input("role") == host
+	case "aws:iam/role:Role":
+		valid = parent.TypeToken == "aws:lambda/function:Function" && parent.Inputs["role"].StringValue() == arn(a.Name)
+	case "aws:cloudwatch/logGroup:LogGroup":
+		switch parent.TypeToken {
+		case "aws:lambda/function:Function":
+			valid = parent.Inputs["loggingConfig"].ObjectValue()["logGroup"].StringValue() == a.Name
+		case "aws:apigatewayv2/stage:Stage":
+			valid = parent.Inputs["accessLogSettings"].ObjectValue()["destinationArn"].StringValue() == arn(a.Name)
+		}
+	case "aws:apigatewayv2/apiMapping:ApiMapping":
+		valid = parent.TypeToken == "aws:apigatewayv2/domainName:DomainName" && input("domainName") == parent.Inputs["domainName"].StringValue()
+	case "aws:acm/certificateValidation:CertificateValidation":
+		valid = parent.TypeToken == "aws:acm/certificate:Certificate" && input("certificateArn") == arn(host)
+	case "aws:route53/record:Record", "cloudflare:index/dnsRecord:DnsRecord":
+		valid = (a.Name == "certificateDNS" && parent.TypeToken == "aws:acm/certificate:Certificate") ||
+			(a.Name == "domainDNS" && parent.TypeToken == "aws:apigatewayv2/domainName:DomainName")
+	}
+	if !valid {
+		t.Errorf("report attachment %s (%s) -> %q disagrees with stack resources", a.Name, a.TypeToken, host)
 	}
 }

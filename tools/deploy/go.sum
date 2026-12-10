@@ -38,6 +38,8 @@ github.com/lambdawalker/go.infra.composer v0.0.0-20261209225722-092268e95826 h1:
 github.com/lambdawalker/go.infra.composer v0.0.0-20261209225722-092268e95826/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
 github.com/lambdawalker/go.infra.composer v0.0.0-20261209233519-0d1327f93ec9 h1:MRv+u0xaKnIJzbGbMfq/6ohRc+BEIjWWuXnbld3XQ50=
 github.com/lambdawalker/go.infra.composer v0.0.0-20261209233519-0d1327f93ec9/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
+github.com/lambdawalker/go.infra.composer v0.0.0-20261210014039-ec8d7ed33b8e h1:TA1+XPa3R2BpMy1MDALEnnRiEV4VchHvTQR6d1Qx5sY=
+github.com/lambdawalker/go.infra.composer v0.0.0-20261210014039-ec8d7ed33b8e/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261202081848-49513ed94037 h1:UeR3ol0WuhQ3eBthj62940oms3LWVO/mVHxubroCl80=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261202081848-49513ed94037/go.mod h1:UETs9MljfaGHEXGcZX524HqkTYEu5pEtvg7ysNvu/ik=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261203155821-d2ae0f87d1f1 h1:lSZ4RG1qnX9q8/YFYJSMI7uGPouZM+V/MuIbnEed0f8=
@@ -54,6 +56,8 @@ github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261209230121-ba0bff
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261209230121-ba0bffc39cde/go.mod h1:eXoX+Cjy6nM0/cbVLUUIYhuWaZ2vLgp1qrA9Dh1jVuA=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261209233744-3c9b351f4e73 h1:Xr4KaqxJper+4WkbJPOx9S9sRFllVlsm+qYaBEhPRyE=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261209233744-3c9b351f4e73/go.mod h1:ma/06ua45ajiCX8kPPRqlutsGFGePJ6/ywcTJlnvCnU=
+github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261210014227-265e10a515ec h1:CUsczVtoZTO0VCwOSjVQlyKoixrHDeorjLa/uYe5UzA=
+github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261210014227-265e10a515ec/go.mod h1:MLyS7VjkF8gvd1P2C7Cysyho/RI6KUcNy9IGtn9+bWo=
 golang.org/x/sys v0.36.0 h1:KVRy2GtZBrk1cBYA7MKu5bEZFxQk4NIDV6RLVcC8o0k=
 golang.org/x/sys v0.36.0/go.mod h1:OgkHotnGiDImocRcuBABYBEXf8A9a87e/uXjp9XT3ks=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
