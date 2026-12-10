@@ -79,7 +79,7 @@ requires API Gateway's verified IAM identity. They share transport validation,
 protocol types and the existing DynamoDB store. The app executable handles only
 the greeting app and its health endpoint; it no longer switches to index mode.
 
-`DiscoveryStack.Builds` declares four independent index archives. The wizard
+Composer supplies four independent index archives by default. The wizard
 builds and locks them through preview and apply, passing their paths as
 `listArchive`, `beginArchive`, `publishArchive` and `retireArchive`. Environment
 deployment builds the separate test-app archive.
@@ -94,7 +94,13 @@ the previous published entry. `publish` and `retire` reject stale revisions.
 Retirement retains the revision counter to prevent stale writers from restoring
 a removed entry.
 
-### Upgrade an existing deployment
+The pinned Infra Composer module owns the four Lambda executables and shared index Pulumi program. This repository owns the greeting environment. Its `StandardIndex` settings retain the `greeting-discovery` project and `shared` stack prefix used by existing deployments.
+
+### Moving an existing four-Lambda index to Composer
+
+Pull the updated feature, restart the wizard, and run **Shared index → Preview index changes** against the existing deployment. The Lambda binaries may update when built from their new module path. Check that the preview keeps the directory table, API, hostname and existing resource identities before applying the saved plan.
+
+### Upgrading an older single-Lambda index
 
 Pull this version, restart its pinned wizard and deploy the shared index before
 deploying environments. Pulumi aliases adopt `handler`, `role`, `policy`, `logs`
@@ -110,7 +116,7 @@ operation paths for their environment. For example,
 statements for `publish` and `retire`. Permission for the exact old `.../changes`
 path does not authorize these new paths.
 
-`DiscoveryStack.ArtifactDescriptions` covers every index operation resource and
+The Composer standard index catalog covers every index operation resource and
 its purpose, callers, permissions and diagnostics. AWS metadata matches the
 report catalog. Cloudflare DNS comments use concise summaries of at most 100
 characters to support Free zones; the detailed descriptions remain in the

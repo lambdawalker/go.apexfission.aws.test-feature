@@ -1,3 +1,0 @@
-name: greeting-discovery
-description: Shared environment directory for a named deployment. Publishes environment API URLs for clients and agents; IAM-authorized updates register and retire environments.
-runtime: go
