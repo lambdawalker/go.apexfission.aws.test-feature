@@ -120,6 +120,13 @@ new exports, and deploy the index to update cloud metadata. Tests verify all
 three DNS configurations, resource coverage, migration aliases, isolated
 archives and roles, handler authorization and revision fencing.
 
+To rebuild an older or incomplete topology, open **Shared index → Actions →
+Generate index artifact report**. The wizard reads the registered Pulumi stack
+and resolves relationships from resource IDs, logging destinations and Pulumi
+dependencies. **Preview index changes** supplies the planned relationships for
+resources that have yet to be created. Both actions can run before deployment.
+The manifest explicitly groups only dedicated execution roles and DNS records.
+
 In artifact details, hover or keyboard-focus the **Depends on**, **Used by**, or
 **Subartifacts** heading to highlight all its listed items in amber in both the
 topology and artifact tree. Each row highlights just that item. The selected
