@@ -4,6 +4,7 @@ go 1.27.3
 
 require (
 	github.com/lambdawalker/go.infra.composer v0.0.0-20261210014039-ec8d7ed33b8e
+	github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261211043627-a72e251fc91b
 	github.com/pulumi/pulumi-aws/sdk/v7 v7.55.0
 	github.com/pulumi/pulumi/sdk/v3 v3.274.0
 )
