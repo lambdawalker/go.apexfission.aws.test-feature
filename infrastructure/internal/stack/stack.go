@@ -2,6 +2,8 @@
 package stack
 
 import (
+	"github.com/lambdawalker/go.infra.composer/standardindex/customdomain"
+
 	"fmt"
 
 	"github.com/pulumi/pulumi-aws/sdk/v7/go/aws/apigatewayv2"
@@ -15,7 +17,7 @@ import (
 // Run provisions the greeting API and optional custom domain.
 func Run(ctx *pulumi.Context) error {
 	c := config.New(ctx, "")
-	domain, err := readDomain(c)
+	domain, err := customdomain.ReadSettings(c)
 	if err != nil {
 		return err
 	}
@@ -41,7 +43,7 @@ func Run(ctx *pulumi.Context) error {
 	}
 	endpoint := api.ApiEndpoint
 	if domain.Provider != "" {
-		endpoint, err = customDomain(ctx, domain, api, stage)
+		endpoint, err = customdomain.Attach(ctx, domain, api, stage, customdomain.Metadata{})
 		if err != nil {
 			return fmt.Errorf("configure domain: %w", err)
 		}
