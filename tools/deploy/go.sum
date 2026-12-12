@@ -34,6 +34,8 @@ github.com/lambdawalker/go.infra.composer v0.0.0-20261212054059-0396642276b2 h1:
 github.com/lambdawalker/go.infra.composer v0.0.0-20261212054059-0396642276b2/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
 github.com/lambdawalker/go.infra.composer v0.0.0-20261212065745-661cc3088c76 h1:m5oLa+1AI5p8qwJOCXrAtALk1edHLtHeFTIKItDFtvY=
 github.com/lambdawalker/go.infra.composer v0.0.0-20261212065745-661cc3088c76/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
+github.com/lambdawalker/go.infra.composer v0.0.0-20261212081620-21e482df500d h1:5CFdDUVH31PrCgbLnV6JPbN23vYd6pAgI894JCqeUew=
+github.com/lambdawalker/go.infra.composer v0.0.0-20261212081620-21e482df500d/go.mod h1:rUs6Et8eAaaUKYxSBJY6bahA7xlGZn2w5gymh6MBRZQ=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212023611-d8dff8dcbc6d h1:hF/RCR4x3Lxp8k149LBtAegXUfTPab5/62drG9hbVZg=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212023611-d8dff8dcbc6d/go.mod h1:pJnhreEWiwvffCpOxf4BOZYDHBHNSApquafRbboCUac=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212025703-5af600559f6c h1:6s/6E9cyXTqWY1sTZ7k/jvrofZiNMUrHhxbu9CQjA40=
@@ -58,6 +60,8 @@ github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212071638-2df9d6
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212071638-2df9d6dfc820/go.mod h1:62kzH0PM75h2R7Gs/OfHnZzezE88Xbsjz9v8ZoLBpBc=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212080257-d3435d3bdb30 h1:5Kl7wWbkNrZdoFSplY9FYNWUBlBEI6ywF3Sev+SdLdQ=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212080257-d3435d3bdb30/go.mod h1:62kzH0PM75h2R7Gs/OfHnZzezE88Xbsjz9v8ZoLBpBc=
+github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212081816-44b5dfaf6f2e h1:HKCiK/vrkZ3aEqi75Ybjse+j0xEfN4IdXuoPGJ2bXmE=
+github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212081816-44b5dfaf6f2e/go.mod h1:MzQLImtraVMFWeoHhlo0QQjSmmrZDg/st2tGAtTuyXA=
 github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261211043627-a72e251fc91b h1:Nqef52Qc9KuI+ePqbh2Gvdi4o1mBUt70fW9bTC2W3FY=
 github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261211043627-a72e251fc91b/go.mod h1:OgCcTrTvHCTQtV1ZHik9LP0MfObhLGAJzBZOcOXrxRs=
 golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=
