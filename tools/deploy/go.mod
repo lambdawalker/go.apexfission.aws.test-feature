@@ -20,7 +20,7 @@ require (
 	github.com/aws/smithy-go v1.22.2 // indirect
 	github.com/charmbracelet/x/term v0.2.2 // indirect
 	github.com/lambdawalker/go.infra.composer v0.0.0-20261212081620-21e482df500d // indirect
-	github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212085055-61b67dbeb325 // indirect
+	github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261212085814-3b736506f525 // indirect
 	github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261211043627-a72e251fc91b // indirect
 	golang.org/x/sys v0.49.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
