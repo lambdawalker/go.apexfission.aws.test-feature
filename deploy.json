@@ -14,6 +14,10 @@
   "Outputs": [
     "testAppURL"
   ],
+  "ArtifactDescriptions": {
+    "greeting": "Runs the greeting and health handler with its execution role, logs and invocation permissions.",
+    "test-app": "Exposes the greeting feature through the demo HTTP API, routes and optional custom domain."
+  },
   "ArtifactAttachments": {
     "role": "handler",
     "certificateDNS": "domainCertificate",

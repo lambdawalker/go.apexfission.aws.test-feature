@@ -8,7 +8,7 @@ and authenticates publication and retirement through AWS IAM.
 
 ## Infra Composer version
 
-This project uses the [v0.1.0 release candidate at `96d18fe01e17`](https://github.com/lambdawalker/go.infra.composer/commit/96d18fe01e175284ab060ed145916128b608ba91).
+This project uses [Composer revision `8114513b3542`](https://github.com/lambdawalker/go.infra.composer/commit/8114513b354240c447d92e4f0932d113da9f01ea).
 The [wizard tool manifest](tools/deploy/go.mod) pins the CLI, Composer core,
 and standard shared index to that commit. The [greeting infrastructure](infrastructure/go.mod)
 pins the same core and index for its artifact reports and custom domains.
@@ -17,6 +17,23 @@ Run `./deploy.sh --help` or `.\deploy.bat --help` to check the installed toolcha
 and build the pinned wizard locally.
 
 ## Resource ownership
+
+The environment stack has two sibling Pulumi components. The artifact tree
+and 3D topology show the same ownership boundaries.
+
+| Component | Resources |
+| --- | --- |
+| `greeting` | The Lambda serving both endpoints, its execution role, logging policy, log group and invocation permissions |
+| `test-app` | HTTP API, stage, access logs, integration, routes and optional certificate, domain mapping and DNS records |
+
+The separate discovery stack uses Composer’s standard `shared-index`
+component. These groups are logical containers. The existing endpoints,
+stack outputs and Lambda package stay the same.
+
+For an existing deployment, preview the index and environment against their
+original stacks before applying. Each moved resource has a Pulumi alias for
+its former stack-root identity. Stop and investigate any unexpected replacement
+or deletion in the preview.
 
 The wizard sets `ic:domain` to the configured base domain and `ic:environment` to the selected environment or `shared` for the index. The greeting stack uses `ic:owner=github.com/lambdawalker/go.apexfission.aws.test-feature`. The standard shared index uses `ic:owner=github.com/lambdawalker/go.infra.composer`. Taggable resources receive the provider defaults on apply. Artifact reports also carry declared ownership for children such as HTTP routes and integrations.
 
