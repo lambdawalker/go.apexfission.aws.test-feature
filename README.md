@@ -6,6 +6,10 @@ shared environment directory. The app serves `GET /greeting?name=lion` and
 `GET /health`. The directory lists deployed app URLs at `GET /v1/environments`
 and authenticates publication and retirement through AWS IAM.
 
+### Resource ownership
+
+The wizard sets `ic:domain` to the configured base domain and `ic:environment` to the selected environment or `shared` for the index. The greeting stack uses `ic:owner=github.com/lambdawalker/go.apexfission.aws.test-feature`. The standard shared index uses `ic:owner=github.com/lambdawalker/go.infra.composer`. Taggable resources receive the provider defaults on apply. Artifact reports also carry declared ownership for children such as HTTP routes and integrations.
+
 ## Run the wizard
 
 Install Go 1.27.3+, AWS CLI v2, and Pulumi CLI v3. Use an AWS SSO profile with

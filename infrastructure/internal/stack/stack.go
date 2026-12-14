@@ -21,7 +21,7 @@ func Run(ctx *pulumi.Context) error {
 	if err != nil {
 		return err
 	}
-	api, err := apigatewayv2.NewApi(ctx, "api", &apigatewayv2.ApiArgs{ProtocolType: pulumi.String("HTTP")})
+	api, err := apigatewayv2.NewApi(ctx, "api", &apigatewayv2.ApiArgs{Description: pulumi.String("Serves the greeting and environment health endpoints."), ProtocolType: pulumi.String("HTTP")})
 	if err != nil {
 		return err
 	}
@@ -56,7 +56,7 @@ func Run(ctx *pulumi.Context) error {
 const lambdaTrust = `{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"lambda.amazonaws.com"},"Action":"sts:AssumeRole"}]}`
 
 func deployTestApp(ctx *pulumi.Context, c *config.Config, api *apigatewayv2.Api) error {
-	role, err := iam.NewRole(ctx, "role", &iam.RoleArgs{AssumeRolePolicy: pulumi.String(lambdaTrust)})
+	role, err := iam.NewRole(ctx, "role", &iam.RoleArgs{Description: pulumi.String("Allows the greeting handler to write its application logs."), AssumeRolePolicy: pulumi.String(lambdaTrust)})
 	if err != nil {
 		return err
 	}
@@ -68,7 +68,7 @@ func deployTestApp(ctx *pulumi.Context, c *config.Config, api *apigatewayv2.Api)
 	if err != nil {
 		return err
 	}
-	handler, err := lambda.NewFunction(ctx, "handler", &lambda.FunctionArgs{Code: pulumi.NewFileArchive(c.Require("archive")), Role: role.Arn, Handler: pulumi.String("bootstrap"), Runtime: pulumi.String("provided.al2023"), Architectures: pulumi.StringArray{pulumi.String("arm64")}, MemorySize: pulumi.Int(128), Timeout: pulumi.Int(10), LoggingConfig: &lambda.FunctionLoggingConfigArgs{LogFormat: pulumi.String("Text"), LogGroup: logs.Name}}, pulumi.DependsOn([]pulumi.Resource{policy}))
+	handler, err := lambda.NewFunction(ctx, "handler", &lambda.FunctionArgs{Description: pulumi.String("Returns greetings and responds to environment readiness checks."), Code: pulumi.NewFileArchive(c.Require("archive")), Role: role.Arn, Handler: pulumi.String("bootstrap"), Runtime: pulumi.String("provided.al2023"), Architectures: pulumi.StringArray{pulumi.String("arm64")}, MemorySize: pulumi.Int(128), Timeout: pulumi.Int(10), LoggingConfig: &lambda.FunctionLoggingConfigArgs{LogFormat: pulumi.String("Text"), LogGroup: logs.Name}}, pulumi.DependsOn([]pulumi.Resource{policy}))
 	if err != nil {
 		return err
 	}

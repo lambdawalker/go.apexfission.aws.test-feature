@@ -229,6 +229,12 @@ func checkResourceDescriptions(t *testing.T, resources map[string]pulumi.MockRes
 				fields = append(fields, v)
 			}
 		}
+		if name == "api" || name == "handler" || name == "role" {
+			if v := a.Inputs["description"]; !v.IsString() || v.StringValue() == "" || strings.Contains(v.StringValue(), "shared") {
+				t.Errorf("missing environment purpose on %s", name)
+			}
+			continue
+		}
 		if len(fields) != 0 {
 			t.Errorf("index metadata leaked into environment resource %s", name)
 		}
