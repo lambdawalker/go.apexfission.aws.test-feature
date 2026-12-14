@@ -164,6 +164,8 @@ github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261214014807-516cdf
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261214014807-516cdfd22218/go.mod h1:YDwBFo0Z4cg2pwa1CCd99m9Nj8FtEeNZbjYZ//ozAkU=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261214015058-4759c488d1f3 h1:4USiekOCRh8K7apFPcNKO3R97am2XkCM35aEZnSHhxM=
 github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261214015058-4759c488d1f3/go.mod h1:YDwBFo0Z4cg2pwa1CCd99m9Nj8FtEeNZbjYZ//ozAkU=
+github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261214015604-3907492af5f2 h1:6Blxi+SH0ul6T827J/H+lWQf2sd2zk4rGaKlrxUXf7k=
+github.com/lambdawalker/go.infra.composer/deploycli v0.0.0-20261214015604-3907492af5f2/go.mod h1:YDwBFo0Z4cg2pwa1CCd99m9Nj8FtEeNZbjYZ//ozAkU=
 github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261211043627-a72e251fc91b h1:Nqef52Qc9KuI+ePqbh2Gvdi4o1mBUt70fW9bTC2W3FY=
 github.com/lambdawalker/go.infra.composer/standardindex v0.0.0-20261211043627-a72e251fc91b/go.mod h1:OgCcTrTvHCTQtV1ZHik9LP0MfObhLGAJzBZOcOXrxRs=
 golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=
