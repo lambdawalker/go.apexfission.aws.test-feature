@@ -6,7 +6,17 @@ shared environment directory. The app serves `GET /greeting?name=lion` and
 `GET /health`. The directory lists deployed app URLs at `GET /v1/environments`
 and authenticates publication and retirement through AWS IAM.
 
-### Resource ownership
+## Infra Composer version
+
+This project uses the [v0.1.0 release candidate at `96d18fe01e17`](https://github.com/lambdawalker/go.infra.composer/commit/96d18fe01e175284ab060ed145916128b608ba91).
+The [wizard tool manifest](tools/deploy/go.mod) pins the CLI, Composer core,
+and standard shared index to that commit. The [greeting infrastructure](infrastructure/go.mod)
+pins the same core and index for its artifact reports and custom domains.
+After pulling this update, restart the wizard using the launcher for your platform.
+Run `./deploy.sh --help` or `.\deploy.bat --help` to check the installed toolchain
+and build the pinned wizard locally.
+
+## Resource ownership
 
 The wizard sets `ic:domain` to the configured base domain and `ic:environment` to the selected environment or `shared` for the index. The greeting stack uses `ic:owner=github.com/lambdawalker/go.apexfission.aws.test-feature`. The standard shared index uses `ic:owner=github.com/lambdawalker/go.infra.composer`. Taggable resources receive the provider defaults on apply. Artifact reports also carry declared ownership for children such as HTTP routes and integrations.
 
@@ -29,9 +39,11 @@ run `./deploy.sh --server`. On Windows, run `.\deploy.bat --server`.
    A GitHub token can also be saved for the whole deployment.
 3. The **Shared index** tab opens first. In its **Actions**, choose
    **Preview and deploy shared index**. Select an existing S3 state
-   backend or enter `new` to create one. Review the Pulumi preview and type the
-   shared stack name to apply it. Its **Settings** show the bucket and state URL,
-   and its **Topology** displays the index resources. Environment deployment
+   backend or enter `new` to create one. Review the saved Pulumi plan. **Apply
+   saved plan** counts down from 15 seconds for ordinary changes. If the plan
+   deletes or replaces resources, type the shared stack name to approve it.
+   Its **Settings** show the bucket and state URL. **Topology** displays the
+   index resources. Environment deployment
    becomes available after the index passes its readiness check.
 4. Open **New Environment** from the main menu and create `dev`. Choose
    **Preview and deploy**. The saved discovery index receives the app URL.
@@ -39,14 +51,14 @@ run `./deploy.sh --server`. On Windows, run `.\deploy.bat --server`.
    the same computer and launch the wizard. Choose the same deployment and open
    its saved `dev` environment. Use `--project <another-name>` to attach to a
    different deployment or start one.
-6. Use **Remove this environment** for one app stack or **Remove All
+6. Use **Remove this environment** for one app stack or **Tear Down All
    Environments and Index** for the named deployment. Review the targets and
    type the requested confirmation. These actions retain the state backend for
    redeployment.
 
 Deployment records, reports, and encrypted vault files are under
 `~/.infra-composer/<deployment-name>/`. The checkout's ignored
-`.deploy/deployment.json` holds its selection. **Settings → Deployment folders**
+`.deploy/deployment.json` holds its selection. The **Folders** tab
 shows the saved local locations. An existing directory can be attached using
 **Register existing shared index** in the index tab, with its backend and
 Pulumi passphrase. Use **Check index status** after recovering an interrupted

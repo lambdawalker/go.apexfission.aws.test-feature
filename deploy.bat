@@ -2,7 +2,7 @@
 setlocal
 where go >nul 2>nul
 if errorlevel 1 (
-  echo Install Go 1.25+ and add it to PATH. 1>&2
+  echo Install Go 1.27.3+ and add it to PATH. 1>&2
   exit /b 1
 )
 pushd "%~dp0" || exit /b 1
