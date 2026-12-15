@@ -8,7 +8,7 @@ and authenticates publication and retirement through AWS IAM.
 
 ## Infra Composer version
 
-This project uses [Composer revision `8114513b3542`](https://github.com/lambdawalker/go.infra.composer/commit/8114513b354240c447d92e4f0932d113da9f01ea).
+This project uses [Composer revision `69a8950c8452`](https://github.com/lambdawalker/go.infra.composer/commit/69a8950c84529a4455099416d9119fc41448f873).
 The [wizard tool manifest](tools/deploy/go.mod) pins the CLI, Composer core,
 and standard shared index to that commit. The [greeting infrastructure](infrastructure/go.mod)
 pins the same core and index for its artifact reports and custom domains.
@@ -42,6 +42,13 @@ The wizard sets `ic:domain` to the configured base domain and `ic:environment` t
 Install Go 1.27.3+, AWS CLI v2, and Pulumi CLI v3. Use an AWS SSO profile with
 permission to manage the resources in the Pulumi projects. On macOS or Linux,
 run `./deploy.sh --server`. On Windows, run `.\deploy.bat --server`.
+
+The wizard saves a loopback port for this repository in
+`~/.infra-composer/.ports/index.yaml`. Run the same command again from this
+checkout to reopen the running wizard. If another process is using the saved
+port, a new session uses a temporary port and keeps the original reservation.
+See [Browser ports](https://github.com/lambdawalker/go.infra.composer/blob/69a8950c84529a4455099416d9119fc41448f873/deploycli/README.md#browser-ports)
+to choose, change or release a port.
 
 1. Choose a deployment name. The wizard suggests the repository name followed
    by a random animal. Select a saved name to attach a new clone on this computer.
