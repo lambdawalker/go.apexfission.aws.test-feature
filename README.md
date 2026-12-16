@@ -8,7 +8,7 @@ and authenticates publication and retirement through AWS IAM.
 
 ## Infra Composer version
 
-This project uses [Composer revision `35a132316566`](https://github.com/lambdawalker/go.infra.composer/commit/35a1323165668db42968dd50f352d02f6b6a658d).
+This project uses [Composer revision `3933abb034d0`](https://github.com/lambdawalker/go.infra.composer/commit/3933abb034d0ecbfcaa6e3c467badd8292bb3d28).
 The [wizard tool manifest](tools/deploy/go.mod) pins the CLI, Composer core,
 and standard shared index to that commit. The [greeting infrastructure](infrastructure/go.mod)
 pins the same core and index for its artifact reports and custom domains.
@@ -47,7 +47,7 @@ The wizard saves a loopback port for this repository in
 `~/.infra-composer/.ports/index.yaml`. Run the same command again from this
 checkout to reopen the running wizard. If another process is using the saved
 port, a new session uses a temporary port and keeps the original reservation.
-See [Browser ports](https://github.com/lambdawalker/go.infra.composer/blob/35a1323165668db42968dd50f352d02f6b6a658d/deploycli/README.md#browser-ports)
+See [Browser ports](https://github.com/lambdawalker/go.infra.composer/blob/3933abb034d0ecbfcaa6e3c467badd8292bb3d28/deploycli/README.md#browser-ports)
 to choose, change or release a port.
 
 1. Choose a deployment name. The wizard suggests the repository name followed
