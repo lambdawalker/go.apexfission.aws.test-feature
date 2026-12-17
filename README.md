@@ -204,8 +204,10 @@ does not migrate its encryption. Restore its original location or a backup
 rather than deleting it. Once deployment-wide credentials exist, retained
 per-stack credential vaults no longer block configuration or teardown.
 
-**Configure domain and credentials** in either stack's Actions reopens the
-provider dialog. Nonsecret settings live in `domain.json` and encrypted shared
+Open **Settings → Domain → Edit domain settings** on the index or an
+environment to revise the shared domain. This test project requires a custom
+domain to exercise DNS and TLS on both stacks. Nonsecret settings live in
+`domain.json` and encrypted shared
 tokens in `credentials.bin` under `~/.infra-composer/<deployment-name>/`.
 Changes apply on the next deployment of each stack. Reopen from a new clone to
 reuse these settings without entering the domain or tokens again.
