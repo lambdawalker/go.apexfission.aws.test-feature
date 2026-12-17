@@ -205,10 +205,21 @@ rather than deleting it. Once deployment-wide credentials exist, retained
 per-stack credential vaults no longer block configuration or teardown.
 
 Open **Settings → Domain → Edit domain settings** on the index or an
-environment to revise the shared domain. This test project requires a custom
-domain to exercise DNS and TLS on both stacks. Nonsecret settings live in
-`domain.json` and encrypted shared
-tokens in `credentials.bin` under `~/.infra-composer/<deployment-name>/`.
+environment to revise the shared domain. The wizard uses these project policies
+from [deploy.json](deploy.json):
+
+| Policy | Effective value | Where to see it |
+| --- | --- | --- |
+| `DeploymentDomain` | Required for the DNS and TLS test | **Enable custom domain** is checked and read-only. The provider, base domain, and zone remain editable. |
+| `EnvironmentHostnames` | Off by default | **Stack hostname** shows the deployment-specific name in **Domain**. Composer's short-hostname and primary-environment controls depend on this flag. |
+| `AllowProduction` | Off by default | **New Environment** accepts nonproduction names. The wizard reports the restriction if you submit `prod` or `production`. |
+| `GitHub.Prompt` | Off by default | Use **Actions → Configure GitHub deployment** once the index is ready. |
+
+Some project policies still need an effective-value indicator in the browser.
+[Composer visibility audit](https://github.com/lambdawalker/go.infra.composer/blob/a7d7c3184b0795422798044f835c5393f58bcec2/deploycli/docs/wizard-option-visibility-audit.md)
+
+Nonsecret domain settings live in `domain.json` and shared tokens are
+encrypted in `credentials.bin` under `~/.infra-composer/<deployment-name>/`.
 Changes apply on the next deployment of each stack. Reopen from a new clone to
 reuse these settings without entering the domain or tokens again.
 
